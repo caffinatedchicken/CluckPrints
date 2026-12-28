@@ -1,0 +1,292 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Native local desktop front end. All file reads run on a worker."""
+from pathlib import Path
+import queue
+import threading
+import time
+import tkinter as tk
+from tkinter import filedialog, ttk
+
+from . import __version__
+from .core import Cancelled, InspectionError, compare_hash, fingerprint, safe_display
+
+BG = "#15151a"
+PANEL = "#202129"
+FIELD = "#292b34"
+INK = "#f4ede0"
+MUTED = "#a9a7ae"
+GOLD = "#e7b66c"
+GREEN = "#9cdaa8"
+RED = "#ff9292"
+MAX_ROWS = 500
+
+
+def human_size(n):
+    value = float(n)
+    for unit in ("B", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB"):
+        if value < 1024 or unit == "EiB":
+            return f"{n:,} B" if unit == "B" else f"{value:,.1f} {unit}"
+        value /= 1024
+    return str(n)
+
+
+class App:
+    def __init__(self, root):
+        self.root = root
+        root.title("CluckPrints — Every file leaves a print")
+        root.geometry("1000x760")
+        root.minsize(800, 640)
+        root.configure(bg=BG)
+        root.protocol("WM_DELETE_WINDOW", self.close)
+
+        self.path = tk.StringVar()
+        self.expected = tk.StringVar()
+        self.sha256 = tk.StringVar()
+        self.sha512 = tk.StringVar()
+        self.file_info = tk.StringVar(value="Choose a file to begin.")
+        self.comparison = tk.StringVar(value="No reference checksum supplied.")
+        self.archive_status = tk.StringVar(value="ZIP directory preview will appear here.")
+        self.status = tk.StringVar(value="Ready")
+        self.progress = tk.DoubleVar()
+        self.result = None
+        self.worker = None
+        self.cancel = None
+        self.events = queue.Queue()
+        self.last_progress = 0.0
+
+        style = ttk.Style(root)
+        style.theme_use("clam")
+        style.configure(".", font=("Segoe UI", 10), background=BG, foreground=INK)
+        style.configure("TFrame", background=BG)
+        style.configure("Panel.TFrame", background=PANEL)
+        style.configure("TLabel", background=BG, foreground=INK)
+        style.configure("Panel.TLabel", background=PANEL, foreground=INK)
+        style.configure("Muted.TLabel", background=PANEL, foreground=MUTED)
+        style.configure("TButton", background=FIELD, foreground=INK, padding=(12, 8), borderwidth=0)
+        style.map("TButton", background=[("active", "#3c3e48"), ("disabled", PANEL)],
+                  foreground=[("disabled", MUTED)])
+        style.configure("Accent.TButton", background=GOLD, foreground="#171319")
+        style.map("Accent.TButton", background=[("active", "#f7cb8d"), ("disabled", FIELD)],
+                  foreground=[("disabled", MUTED)])
+        style.configure("TEntry", fieldbackground=FIELD, foreground=INK, insertcolor=INK, borderwidth=0, padding=7)
+        style.map("TEntry", fieldbackground=[("readonly", FIELD), ("disabled", PANEL)],
+                  foreground=[("disabled", MUTED), ("readonly", INK)])
+        style.configure("TProgressbar", troughcolor=FIELD, background=GOLD, borderwidth=0)
+        style.configure("Treeview", background=FIELD, fieldbackground=FIELD, foreground=INK, rowheight=25)
+        style.configure("Treeview.Heading", background=PANEL, foreground=GOLD, font=("Segoe UI", 10, "bold"))
+        style.map("Treeview", background=[("selected", "#5f4755")], foreground=[("selected", INK)])
+
+        outer = ttk.Frame(root, padding=20)
+        outer.pack(fill="both", expand=True)
+        header = ttk.Frame(outer)
+        header.pack(fill="x", pady=(0, 15))
+        tk.Label(header, text="CLUCKPRINTS", font=("Segoe UI", 23, "bold"),
+                 fg=GOLD, bg=BG).pack(side="left")
+        tk.Label(header, text="LOCAL  /  READ ONLY", font=("Segoe UI", 10, "bold"),
+                 fg=MUTED, bg=BG).pack(side="right", pady=8)
+
+        self.input_panel = ttk.Frame(outer, style="Panel.TFrame", padding=14)
+        self.input_panel.pack(fill="x", pady=(0, 12))
+        self.input_panel.columnconfigure(0, weight=1)
+        ttk.Label(self.input_panel, text="File to inspect", style="Panel.TLabel").grid(row=0,column=0,sticky="w")
+        self.entry = ttk.Entry(self.input_panel, textvariable=self.path)
+        self.entry.grid(row=1,column=0,sticky="ew",pady=(5,8))
+        self.browse = ttk.Button(self.input_panel,text="Browse…",command=self.choose)
+        self.browse.grid(row=1,column=1,padx=(8,0),sticky="ew",pady=(5,8))
+        self.start_button = ttk.Button(self.input_panel,text="Inspect file",style="Accent.TButton",command=self.start)
+        self.start_button.grid(row=1,column=2,padx=(8,0),sticky="ew",pady=(5,8))
+        self.stop_button = ttk.Button(self.input_panel,text="Cancel",command=self.stop,state="disabled")
+        self.stop_button.grid(row=1,column=3,padx=(8,0),sticky="ew",pady=(5,8))
+        self.entry.bind("<Return>", lambda _: self.start())
+        ttk.Label(self.input_panel,textvariable=self.file_info,style="Muted.TLabel").grid(row=2,column=0,columnspan=4,sticky="w")
+        ttk.Label(self.input_panel,text="Expected SHA-256 or SHA-512 (optional)",style="Panel.TLabel").grid(row=3,column=0,columnspan=4,sticky="w",pady=(12,0))
+        self.reference = ttk.Entry(self.input_panel,textvariable=self.expected)
+        self.reference.grid(row=4,column=0,columnspan=4,sticky="ew",pady=(5,0))
+        self.expected.trace_add("write", self.refresh_comparison)
+        self.path.trace_add("write", self.path_changed)
+
+        hashes = ttk.Frame(outer, style="Panel.TFrame", padding=14)
+        hashes.pack(fill="x", pady=(0,12))
+        hashes.columnconfigure(1,weight=1)
+        self.copy_buttons = []
+        for i,(name,var) in enumerate((("SHA-256",self.sha256),("SHA-512",self.sha512))):
+            ttk.Label(hashes,text=name,style="Panel.TLabel").grid(row=i,column=0,sticky="w",padx=(0,12),pady=4)
+            digest=ttk.Entry(hashes,textvariable=var,state="readonly",font=("Consolas",10))
+            digest.grid(row=i,column=1,sticky="ew",pady=4)
+            button=ttk.Button(hashes,text="Copy",command=lambda v=var:self.copy(v),state="disabled")
+            button.grid(row=i,column=2,padx=(8,0),pady=4)
+            self.copy_buttons.append(button)
+        self.compare_label = tk.Label(hashes,textvariable=self.comparison,bg=PANEL,fg=MUTED,anchor="w")
+        self.compare_label.grid(row=2,column=0,columnspan=3,sticky="ew",pady=(8,0))
+
+        archive = ttk.Frame(outer,style="Panel.TFrame",padding=14)
+        archive.pack(fill="both",expand=True)
+        ttk.Label(archive,text="ZIP contents · metadata only",style="Panel.TLabel",font=("Segoe UI",12,"bold")).pack(anchor="w")
+        ttk.Label(archive,textvariable=self.archive_status,style="Muted.TLabel",wraplength=730).pack(anchor="w",pady=(5,10))
+        table = ttk.Frame(archive,style="Panel.TFrame")
+        table.pack(fill="both",expand=True)
+        self.tree=ttk.Treeview(table,columns=("name","size","flags"),show="headings",selectmode="browse")
+        self.tree.heading("name",text="Member")
+        self.tree.heading("size",text="Declared size")
+        self.tree.heading("flags",text="Observations")
+        self.tree.column("name",width=350,minwidth=170)
+        self.tree.column("size",width=110,anchor="e",stretch=False)
+        self.tree.column("flags",width=300,minwidth=160)
+        scroll=ttk.Scrollbar(table,orient="vertical",command=self.tree.yview)
+        xscroll=ttk.Scrollbar(table,orient="horizontal",command=self.tree.xview)
+        self.tree.configure(yscrollcommand=scroll.set,xscrollcommand=xscroll.set)
+        self.tree.grid(row=0,column=0,sticky="nsew")
+        scroll.grid(row=0,column=1,sticky="ns")
+        xscroll.grid(row=1,column=0,sticky="ew")
+        table.columnconfigure(0,weight=1)
+        table.rowconfigure(0,weight=1)
+        self.tree.tag_configure("flag",foreground=GOLD)
+
+        footer = ttk.Frame(outer)
+        footer.pack(fill="x",pady=(12,0))
+        ttk.Progressbar(footer,maximum=100,variable=self.progress).pack(fill="x")
+        ttk.Label(footer,textvariable=self.status).pack(anchor="w",pady=(5,0))
+        tk.Label(footer,bg=BG,fg=MUTED,anchor="w",text="A matching checksum confirms the reference bytes, not that a file is safe.  ·  "+__version__).pack(fill="x")
+        self.root.after(70,self.poll)
+        self.entry.focus_set()
+
+    def choose(self):
+        path=filedialog.askopenfilename(parent=self.root,title="Choose a file to inspect",filetypes=[("All files","*.*"),("ZIP archives","*.zip")])
+        if path:
+            self.path.set(path)
+            self.start()
+
+    def clear(self):
+        self.result=None
+        self.sha256.set("")
+        self.sha512.set("")
+        for button in self.copy_buttons:
+            button.configure(state="disabled")
+        self.tree.delete(*self.tree.get_children())
+        self.archive_status.set("ZIP directory preview will appear here.")
+        self.progress.set(0)
+        self.refresh_comparison()
+
+    def path_changed(self,*_):
+        if self.worker is None:
+            self.clear()
+            self.file_info.set("Ready to inspect the selected file." if self.path.get() else "Choose a file to begin.")
+            self.status.set("Ready")
+
+    def refresh_comparison(self,*_):
+        if not hasattr(self,"compare_label"):
+            return
+        if self.result is None:
+            msg="Inspect a file first." if self.expected.get().strip() else "No reference checksum supplied."
+            color=MUTED
+        else:
+            code,msg=compare_hash(self.result,self.expected.get())
+            color={"match":GREEN,"mismatch":RED,"invalid":GOLD,"missing":MUTED}[code]
+        self.comparison.set(msg)
+        self.compare_label.configure(fg=color)
+
+    def start(self):
+        if self.worker is not None:
+            return
+        path=self.path.get()
+        if not path:
+            self.status.set("Choose a file first.")
+            return
+        self.clear()
+        self.file_info.set(safe_display(Path(path).name,120))
+        self.status.set("Reading selected file…")
+        self.cancel=threading.Event()
+        self.last_progress=0.0
+        for control in (self.entry,self.browse,self.start_button):
+            control.configure(state="disabled")
+        self.stop_button.configure(state="normal")
+        self.worker=threading.Thread(target=self.work,args=(path,self.cancel),daemon=True)
+        self.worker.start()
+
+    def work(self,path,cancel):
+        def progress(done,total):
+            now=time.monotonic()
+            if now-self.last_progress>=0.15 or done==total:
+                self.last_progress=now
+                self.events.put(("progress",(done,total)))
+        try:
+            self.events.put(("result",fingerprint(path,cancel,progress)))
+        except Cancelled:
+            self.events.put(("error","Cancelled. No complete result retained."))
+        except InspectionError as e:
+            self.events.put(("error",str(e)))
+        except (OSError,ValueError):
+            self.events.put(("error","Could not read the file. Check its location and permissions."))
+        except Exception:
+            self.events.put(("error","Inspection failed. No complete result retained."))
+
+    def stop(self):
+        if self.cancel:
+            self.cancel.set()
+            self.status.set("Cancelling…")
+            self.stop_button.configure(state="disabled")
+
+    def poll(self):
+        while True:
+            try:
+                kind,value=self.events.get_nowait()
+            except queue.Empty:
+                break
+            if kind=="progress":
+                done,total=value
+                self.progress.set(100*done/total if total else 100)
+                self.status.set("Reading "+human_size(done)+" / "+human_size(total))
+                continue
+            cancelled=self.cancel is not None and self.cancel.is_set()
+            self.worker=None
+            self.cancel=None
+            for control in (self.entry,self.browse,self.start_button):
+                control.configure(state="normal")
+            self.stop_button.configure(state="disabled")
+            if cancelled or kind=="error":
+                self.clear()
+                self.status.set("Cancelled. No complete result retained." if cancelled else value)
+                continue
+            self.show(value)
+        self.root.after(70,self.poll)
+
+    def show(self,r):
+        self.result=r
+        self.sha256.set(r.sha256)
+        self.sha512.set(r.sha512)
+        for button in self.copy_buttons:
+            button.configure(state="normal")
+        self.file_info.set(safe_display(Path(self.path.get()).name,120)+"  ·  "+human_size(r.size))
+        self.refresh_comparison()
+        self.progress.set(100)
+        self.status.set("Fingerprint complete. No safety verdict.")
+        if r.archive_error:
+            self.archive_status.set("ZIP preview unavailable: "+r.archive_error+" Hashes are still complete.")
+        elif r.archive is not None:
+            a=r.archive
+            self.archive_status.set(f"{len(a.entries):,} members · {human_size(a.expanded_bytes)} declared expanded · {a.flagged:,} flagged. Showing up to {MAX_ROWS} members, flagged first; not an antivirus scan.")
+            for entry in sorted(a.entries, key=lambda e: not bool(e.flags))[:MAX_ROWS]:
+                self.tree.insert("", "end", values=(entry.name,human_size(entry.size),", ".join(entry.flags)),
+                                 tags=("flag",) if entry.flags else ())
+        else:
+            self.archive_status.set("Not a .zip file. No archive inspection performed.")
+
+    def copy(self,var):
+        if var.get():
+            try:
+                self.root.clipboard_clear()
+                self.root.clipboard_append(var.get())
+                self.status.set("Checksum copied.")
+            except tk.TclError:
+                self.status.set("Could not access the clipboard.")
+
+    def close(self):
+        if self.cancel:
+            self.cancel.set()
+        self.root.destroy()
+
+
+def main():
+    root=tk.Tk()
+    App(root)
+    root.mainloop()
