@@ -52,6 +52,7 @@ class App:
         self.result = None
         self.fetch_window = None
         self.transfer_window = None
+        self.watch_window = None
         self.vault_window = None
         self.vault = None
         self.vault_status = tk.StringVar(value="Vault off · no history retained")
@@ -89,6 +90,7 @@ class App:
         tk.Label(header, text="CLUCKPRINTS", font=("Segoe UI", 23, "bold"),
                  fg=GOLD, bg=BG).pack(side="left")
         ttk.Button(header,text="Fetch & Verify…",command=self.open_fetch).pack(side="right",padx=(12,0))
+        ttk.Button(header,text="Watch…",command=self.open_watch).pack(side="right",padx=(6,0))
         ttk.Button(header,text="Copy & Verify…",command=self.open_transfer).pack(side="right",padx=(6,0))
         ttk.Button(header,text="Vault…",command=self.open_vault).pack(side="right",padx=(12,0))
 
@@ -347,6 +349,26 @@ class App:
         else:
             self.fetch_window=FetchWindow(self.root,human_size,lambda:self.vault)
 
+    def open_watch(self):
+        from .watch_gui import WatchWindow
+        if self.watch_window is not None and self.watch_window.win.winfo_exists():
+            self.watch_window.win.lift()
+        else:
+            self.watch_window=WatchWindow(self)
+
+    def open_watched_fetch(self,store,entry,release,watch_window):
+        from .fetch_gui import FetchWindow
+        if self.fetch_window is not None and self.fetch_window.win.winfo_exists():
+            return False
+        def completed(verified_release,result):
+            store.mark_fetched(verified_release,result.folder.parent.parent)
+            watch_window.fetched(store,verified_release)
+        self.fetch_window=FetchWindow(self.root,human_size,lambda:self.vault,
+                                      pinned=release,on_complete=completed,watch_path=store.path)
+        if entry.destination:
+            self.fetch_window.destination.set(entry.destination)
+        return True
+
     def open_transfer(self):
         from .transfer_gui import TransferWindow
         if self.transfer_window is not None and self.transfer_window.win.winfo_exists():
@@ -356,6 +378,9 @@ class App:
             self.transfer_window=TransferWindow(self.root,human_size,lambda:self.vault)
 
     def close(self):
+        if self.watch_window is not None and self.watch_window.win.winfo_exists():
+            if not self.watch_window.close():
+                return
         if self.transfer_window is not None and self.transfer_window.win.winfo_exists():
             if not self.transfer_window.close():
                 return

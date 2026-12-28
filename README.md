@@ -4,7 +4,7 @@
 A Windows-first GPL-3.0-or-later desktop utility from BAWK Collective.
 CluckPrints complements your antivirus; it does not replace it.
 
-## Preview: 0.1.0-alpha.4
+## Preview: 0.1.0-alpha.5
 
 - Compute SHA-256 and SHA-512 of one explicitly selected regular file, using bounded streaming reads.
 - Paste a reference checksum of exactly 64 or 128 hex digits to compare bytes. Uppercase and surrounding whitespace are accepted. Compare against a separately authenticated reference from the publisher, not a random checksum on the internet.
@@ -29,7 +29,7 @@ digest. ZIP contents are listed separately, with flagged entries first.
 For a public GitHub repo, click **Fetch & Verify…**, paste its repository link (latest stable release) or exact `/releases/tag/version` link, and click **Find release**. Select the payloads and choose a destination root. The program downloads reference files first, refuses missing/conflicting checksums, and creates a new `repo/version` folder only after all selected payloads verify. Each destination copy is read back and checked again. A local `CluckPrints-report.json` records integrity evidence. See [Fetch workflow and limits](docs/FETCH.md).
 
 A Windows CI run builds an **unsigned** portable preview folder inside a ZIP,
-runs synthetic checks against the packaged executable, exercises Inspect, Fetch, Copy & Verify and Vault windows with a fake release, and launches its desktop window.
+runs synthetic checks against the packaged executable, exercises Inspect, Fetch, Copy & Verify, Vault and Watch windows with a fake release, and launches its desktop window.
 Unzip the entire folder and run CluckPrints.exe; keep its internal files alongside it.
 A separately published SHA-256 accompanies the package. Verify the source/commit and
 checksums; do not bypass operating-system or antivirus warnings solely because of a match.
@@ -39,6 +39,24 @@ checksums; do not bypass operating-system or antivirus warnings solely because o
 Select **Copy & Verify…** to transfer one existing file from your PC, an OS-mounted NAS, or an exact HTTPS/WebDAV file URL. Optionally paste a trusted SHA-256 or SHA-512. Without a trusted hash, a remote file is fetched twice and the two responses must match; local files are fingerprinted, staged and re-read. Staging and final destination are checked and no existing destination is overwritten. A fresh `filename.verified` folder contains the file and a local integrity report.
 
 Direct HTTPS uses normal TLS certificate validation, same-origin redirects only and optional per-job Basic username/password. No credential persistence, no HTTP fallback, no automatic proxy use and no app-enforced VPN lock. WebDAV is exact file GET only (no directory listing/upload). The user must supply the file URL, not a landing page. Query strings are never retained in reports or Vault. Each completed transfer may be explicitly recorded in the existing Vault. See [Copy & Verify](docs/TRANSFER.md).
+
+## CluckWatch — repository subscriptions (Alpha.5)
+
+Open **Watch…** and explicitly create or open a local unencrypted Watchlist.
+Subscribe to public GitHub repository URLs, then use **Check selected** or
+**Check all**. No account, scheduled checks or startup networking. It remembers
+the first observed release and asset IDs, hashes, sizes and dates for each seen
+tag. A changed known tag is blocked rather than silently updating the
+observation. It also rechecks the last fetched release when latest differs.
+A 30-day payload/checksum date gap is reported as a warning, not proof of tampering.
+
+**Fetch & verify…** opens the same Fetch workflow with the checked release pinned,
+payloads selected and the previous destination prefilled if available. The release
+metadata is rechecked before downloading. Only a completed verified transfer
+updates the last-fetched version. A fresh version folder is always used. No
+automatic install, overwrite or release activation. For optional byte history
+select an existing Vault in Fetch; the Watchlist by itself tracks metadata.
+See [CluckWatch](docs/WATCH.md).
 
 ## The Vault (optional)
 Open **Vault…** and explicitly create or open a local SQLite database. Inspect compares a completed local fingerprint with the selected Vault; click **Remember inspected file** in the Vault window to save its first observation. Local identity is the absolute file path. Disconnect leaves the database unchanged.
@@ -59,7 +77,7 @@ For Fetch, check **Compare and remember in selected Vault** before the transfer.
 ## Next milestones (not implemented)
 
 - SFTP, WebDAV browsing, additional source protocols, proxy profiles and independent network lock.
-- Release timestamp consistency warnings and optional detailed indicators.
+- Optional Watch interval and Windows notifications; portable update rollback and further detailed indicators.
 
 1. Windows Authenticode verification with a clear distinction between embedded signature, signer trust, revocation checking and offline status.
 2. Compare a file against a SHA-256 manifest and read-only batch verification; keep manifests portable and validate paths.

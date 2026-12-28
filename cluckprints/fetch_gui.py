@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """User-initiated network and verified destination workflow."""
 from pathlib import Path
+from urllib.parse import quote
 import queue
 import threading
 import time
@@ -13,10 +14,13 @@ from .fetch import (GitHubTransport, find_release, parse_repo, transfer_release,
 
 
 class FetchWindow:
-    def __init__(self,parent,human_size,get_vault=lambda:None):
+    def __init__(self,parent,human_size,get_vault=lambda:None,pinned=None,on_complete=None,watch_path=None):
         self.parent=parent
         self.human_size=human_size
         self.get_vault=get_vault
+        self.pinned=pinned
+        self.on_complete=on_complete
+        self.watch_path=watch_path
         self.use_vault=tk.BooleanVar(master=parent,value=False)
         self.win=tk.Toplevel(parent)
         self.win.title("CluckPrints — Fetch & Verify")
@@ -103,6 +107,12 @@ class FetchWindow:
         tk.Label(foot,text="Staged temporarily, copied only on checksum match; re-read at destination. No safety verdict.",
                  fg="#a9a7ae",bg="#15151a",anchor="w").pack(fill="x",pady=(5,0))
         self.refresh_buttons()
+        if self.pinned is not None:
+            self.url.set("https://github.com/"+pinned.repo.owner+"/"+pinned.repo.name+"/releases/tag/"+quote(pinned.tag,safe=""))
+            self.show_release(pinned)
+            self.pick_payloads()
+            self.entry.configure(state="disabled")
+            self.find.configure(state="disabled")
         self.poll_timer=self.win.after(70,self.poll)
         self.entry.focus_set()
 
@@ -145,7 +155,7 @@ class FetchWindow:
 
     def set_busy(self,yes):
         for c in (self.entry,self.find,self.dest,self.browse,self.vault_check):
-            c.configure(state="disabled" if yes else "normal")
+            c.configure(state="disabled" if yes or (self.pinned is not None and c in (self.entry,self.find)) else "normal")
         self.stop.configure(state="normal" if yes else "disabled")
         if yes:
             self.go.configure(state="disabled")
@@ -154,7 +164,7 @@ class FetchWindow:
             self.refresh_buttons()
 
     def lookup(self):
-        if self.worker is not None:
+        if self.worker is not None or self.pinned is not None:
             return
         try:
             repo=parse_repo(self.url.get())
@@ -188,12 +198,19 @@ class FetchWindow:
             f"Download {len(selected)} selected payload(s) plus applicable checksums from GitHub?\n\n"
             f"Destination (must not exist):\n{folder}\n\n"
             "Only matching files are copied. Source checksums are not a malware verdict."
-            + ("\nVerified payload fingerprints will be retained in this unencrypted Vault:\n"+safe_display(str(vault.path),240) if vault else ""),
+            + ("\nVerified payload fingerprints will be retained in this unencrypted Vault:\n"+safe_display(str(vault.path),240) if vault else "")
+            + ("\nChecked release metadata will be revalidated and the completed version/destination recorded in this Watchlist:\n"+safe_display(str(self.watch_path),240) if self.watch_path else ""),
             parent=self.win):
             return
         self.status.set("Downloading checksum references and verifying files…")
         ids=[a.id for a in selected]
-        self.start_worker(lambda cancel:("transfer",transfer_release(release,ids,dest,GitHubTransport(),cancel,self.report_progress,vault=vault)))
+        def action(cancel):
+            transport=GitHubTransport()
+            if self.pinned is not None:
+                from .watch import confirm_snapshot
+                confirm_snapshot(release,transport,cancel)
+            return "transfer",transfer_release(release,ids,dest,transport,cancel,self.report_progress,vault=vault)
+        self.start_worker(action)
         self.use_vault.set(False) # opt in explicitly for each transfer
 
     def start_worker(self,action):
@@ -265,6 +282,13 @@ class FetchWindow:
                 self.progress.set(100)
                 self.status.set(f"Complete: {value.files} verified payload(s), {value.references} checksum file(s).")
                 self.summary.set("Saved and rechecked: "+safe_display(str(value.folder),350))
+                if self.on_complete is not None:
+                    try:
+                        self.on_complete(self.release,value)
+                    except InspectionError as e:
+                        self.status.set("Files verified and saved. Watchlist was not updated: "+str(e))
+                    except Exception:
+                        self.status.set("Files verified and saved. Watchlist was not updated.")
             else:
                 self.progress.set(0)
                 self.status.set(value)

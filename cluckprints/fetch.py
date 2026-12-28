@@ -59,6 +59,8 @@ class Asset:
     name: str
     size: int
     digest: str | None
+    created: str | None = None
+    updated: str | None = None
 
     @property
     def reference(self):
@@ -227,7 +229,18 @@ def _asset(obj):
         digest = None
     if obj.get("state","uploaded") != "uploaded":
         raise FetchError("Release has assets that are not completely uploaded.")
-    return Asset(aid,name,size,digest)
+    def timestamp(key):
+        value=obj.get(key)
+        if value is None:
+            return None
+        if not isinstance(value,str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z",value):
+            raise FetchError("Invalid asset timestamp.")
+        try:
+            datetime.fromisoformat(value.replace("Z","+00:00"))
+        except ValueError:
+            raise FetchError("Invalid asset timestamp.") from None
+        return value
+    return Asset(aid,name,size,digest,timestamp("created_at"),timestamp("updated_at"))
 
 
 def find_release(repo, transport, cancel=None):
@@ -483,7 +496,8 @@ def transfer_release(release,selected_ids,destination,transport,cancel=None,prog
                 refs=references.get(a.id,{})
                 if a.reference and a.digest:
                     refs={"sha256":(a.digest,["GitHub asset digest"])}
-                rows.append({"name":a.name,"asset_id":a.id,"bytes":fp.size,"sha256":fp.sha256,
+                rows.append({"name":a.name,"asset_id":a.id,"asset_created_at":a.created,"asset_updated_at":a.updated,
+                             "bytes":fp.size,"sha256":fp.sha256,
                              "sha512":fp.sha512,"role":"checksum reference" if a.reference else "payload",
                              "reference_checks":{k:{"expected":v[0],"sources":v[1]} for k,v in refs.items()},
                              "publisher_reference_matched":bool(refs),"destination_identical":True,

@@ -11,7 +11,7 @@ import tkinter as tk
 from unittest.mock import patch
 
 from .gui import App
-from . import fetch_gui, transfer_gui
+from . import fetch_gui, transfer_gui, watch_gui
 
 PAYLOAD=b"CluckPrints synthetic fixture; not executable"
 NAME="fixture.bin"
@@ -24,7 +24,7 @@ class FixtureTransport:
 
     def metadata(self,url,cancel=None):
         self.calls+=1
-        if url.endswith("/releases/latest"):
+        if url.endswith("/releases/latest") or url.endswith("/releases/tags/v0.1"):
             return {"id":22,"tag_name":"v0.1","draft":False,"prerelease":False,"published_at":"2026-12-27T12:00:00Z"}
         if url.endswith("/releases/22/assets?per_page=100&page=1"):
             return [{"id":1,"name":NAME,"size":len(PAYLOAD),"digest":"sha256:"+CHECKSUM}]
@@ -133,6 +133,35 @@ def run():
                 assert fake.calls==2
                 assert (Path(directory)/"remote.bin.verified"/"remote.bin").read_bytes()==PAYLOAD
                 assert c.close()
+                closed=time.monotonic()
+                wait(lambda:time.monotonic()-closed>=.15)
+                # Watch subscribe is local; check then pinned fetch revalidates
+                # metadata and records only a completed verified destination.
+                app.open_watch()
+                w=app.watch_window
+                w.select_store(str(Path(directory)/"watch.sqlite3"),True)
+                w.url.set("https://github.com/fixture/CluckPrints")
+                w.add()
+                wt=FixtureTransport()
+                w.tree.selection_set("fixture/cluckprints")
+                assert wt.calls==0
+                with patch.object(watch_gui,"GitHubTransport",return_value=wt), patch.object(fetch_gui,"GitHubTransport",return_value=wt):
+                    w.start(False)
+                    wait(lambda:w.worker is None)
+                    assert w.results["fixture/cluckprints"].allowed and wt.calls==2
+                    w.tree.selection_set("fixture/cluckprints")
+                    w.open_fetch()
+                    wf=app.fetch_window
+                    assert wf.pinned and not w.store.entries()[0].fetched
+                    target=Path(directory)/"watched"
+                    target.mkdir()
+                    wf.destination.set(str(target))
+                    wf.transfer()
+                    wait(lambda:wf.worker is None)
+                    assert (target/"CluckPrints"/"v0.1"/NAME).read_bytes()==PAYLOAD
+                    assert w.store.entries()[0].fetched=="v0.1" and wt.calls==5
+                    assert wf.close()
+                assert w.close()
                 closed=time.monotonic()
                 wait(lambda:time.monotonic()-closed>=.15)
                 assert not errors, errors
