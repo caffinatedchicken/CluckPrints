@@ -58,7 +58,7 @@ def release_record(release, asset, fp):
 
 
 def _validate(r):
-    if (r.kind not in ("local", "github") or
+    if (r.kind not in ("local", "github", "https") or
         any(not isinstance(s,str) or len(s)>32768 or "\x00" in s
             for s in (*r.key, r.evidence, r.published)) or
         type(r.size) is not int or not 0<=r.size<2**63 or

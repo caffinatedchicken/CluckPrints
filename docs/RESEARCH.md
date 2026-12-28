@@ -2,7 +2,7 @@
 
 | Component | Purpose | License / reason |
 | --- | --- | --- |
-| CPython 3.12 + standard library | Streaming SHA-256/512, ZIP metadata, background threads | Python Software Foundation license and incorporated runtime notices. Avoid custom cryptography and avoid extra runtime Python packages. |
+| CPython 3.12 + standard library | Streaming SHA-256/512, ZIP metadata, background threads, direct HTTPS and local copy | Python Software Foundation license and incorporated runtime notices. Avoid custom cryptography and avoid extra runtime Python packages. |
 | SQLite via Python sqlite3 | Explicit local Vault | SQLite is public domain; bundled Python runtime, no added application package. Password encryption is not part of standard SQLite; no custom crypto. |
 | Tcl/Tk via tkinter | Local desktop UI | SQLite via Python sqlite3 | Explicit local Vault | SQLite is public domain; bundled Python runtime, no added application package. Password encryption is not part of standard SQLite; no custom crypto. |
 | Tcl/Tk permissive license; use the copy provided by desktop Python. |
@@ -14,6 +14,6 @@ References:
 - https://pyinstaller.org/en/stable/license.html
 
 Preview distinction: the toolchain uses downloads on CI to prepare a build;
-the installed application starts offline; the user-started Fetch route is described in FETCH.md. A release must have a
+the installed application starts offline; the user-started Fetch and Copy & Verify routes are described in FETCH.md and TRANSFER.md. No further runtime dependencies were added in Alpha.4. A release must have a
 complete corresponding-source and runtime notice audit. The CI package includes
 the interpreter license/available Tcl/Tk notices, project source and instructions.

@@ -11,7 +11,7 @@ import tkinter as tk
 from unittest.mock import patch
 
 from .gui import App
-from . import fetch_gui
+from . import fetch_gui, transfer_gui
 
 PAYLOAD=b"CluckPrints synthetic fixture; not executable"
 NAME="fixture.bin"
@@ -101,6 +101,40 @@ def run():
                 wait(lambda:app.worker is None)
                 assert "differs" in app.vault_status.get()
                 assert not app.remember_vault()
+                # Exercise a separate Copy & Verify window on a real local
+                # fixture and a fake HTTPS GET; never contact a live server.
+                app.open_transfer()
+                c=app.transfer_window
+                local=Path(directory)/"copy.bin"
+                local.write_bytes(PAYLOAD)
+                c.source.set(str(local))
+                c.destination.set(directory)
+                c.use_vault.set(True)
+                c.start()
+                wait(lambda:c.worker is None)
+                assert (Path(directory)/"copy.bin.verified"/"copy.bin").read_bytes()==PAYLOAD
+                assert app.vault.listing()[0]==3
+                class FakeHTTPS:
+                    calls=0
+                    @contextmanager
+                    def stream(self,url,cancel=None):
+                        assert url=="https://example.invalid/remote.bin"
+                        self.calls+=1
+                        with io.BytesIO(PAYLOAD) as data:
+                            data.headers={"Content-Length":str(len(PAYLOAD))}
+                            yield data
+                fake=FakeHTTPS()
+                c.mode.set(transfer_gui.HTTPS)
+                c.mode_changed()
+                c.source.set("https://example.invalid/remote.bin")
+                with patch.object(transfer_gui,"DirectHTTPS",return_value=fake):
+                    c.start()
+                    wait(lambda:c.worker is None)
+                assert fake.calls==2
+                assert (Path(directory)/"remote.bin.verified"/"remote.bin").read_bytes()==PAYLOAD
+                assert c.close()
+                closed=time.monotonic()
+                wait(lambda:time.monotonic()-closed>=.15)
                 assert not errors, errors
         return 0
     finally:

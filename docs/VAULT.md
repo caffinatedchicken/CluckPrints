@@ -18,6 +18,7 @@ Keep it on trusted local storage; ordinary access permissions apply.
   separate filesystems: a crash just after database commit can leave a baseline
   for verified bytes and an incomplete destination, not a completed transfer.
   Cancellation before commit and failed verification do not add records.
+- Copy & Verify uses the local absolute source path or explicitly selected HTTPS origin and path (no query). An HTTPS URL with a query string is not eligible for Vault retention, and credentials are not retained. The same source identity with different observed bytes is blocked.
 - A matching previous fingerprint confirms observed bytes only. The first
   observation might already contain malware. No publisher signature or
   attestation is verified. Dates are stored as metadata, not trusted evidence.
@@ -36,5 +37,4 @@ raw file bytes or URL credentials. To remove an entire Vault, disconnect, close
 CluckPrints and delete the database manually; ordinary deletion is not secure
 erasure. Select an existing Vault again after restarting.
 
-Deferred: date consistency heuristics, Private Vault, folder audits, additional
-source protocols, proxy profiles and individually enforced network lock.
+Deferred: date consistency heuristics, Private Vault, folder audits, SFTP and WebDAV browsing, proxy profiles and individually enforced network lock.

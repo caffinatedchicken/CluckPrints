@@ -51,6 +51,7 @@ class App:
         self.progress = tk.DoubleVar()
         self.result = None
         self.fetch_window = None
+        self.transfer_window = None
         self.vault_window = None
         self.vault = None
         self.vault_status = tk.StringVar(value="Vault off · no history retained")
@@ -88,9 +89,8 @@ class App:
         tk.Label(header, text="CLUCKPRINTS", font=("Segoe UI", 23, "bold"),
                  fg=GOLD, bg=BG).pack(side="left")
         ttk.Button(header,text="Fetch & Verify…",command=self.open_fetch).pack(side="right",padx=(12,0))
+        ttk.Button(header,text="Copy & Verify…",command=self.open_transfer).pack(side="right",padx=(6,0))
         ttk.Button(header,text="Vault…",command=self.open_vault).pack(side="right",padx=(12,0))
-        tk.Label(header, text="LOCAL  /  READ ONLY", font=("Segoe UI", 10, "bold"),
-                 fg=MUTED, bg=BG).pack(side="right", pady=8)
 
         self.input_panel = ttk.Frame(outer, style="Panel.TFrame", padding=14)
         self.input_panel.pack(fill="x", pady=(0, 12))
@@ -311,6 +311,8 @@ class App:
         self.vault_label.configure(fg=color)
         if self.fetch_window is not None and self.fetch_window.win.winfo_exists():
             self.fetch_window.refresh_buttons()
+        if self.transfer_window is not None and self.transfer_window.win.winfo_exists():
+            self.transfer_window.refresh_vault()
 
     def remember_vault(self):
         if self.vault is None or self.result is None or self.worker is not None:
@@ -345,7 +347,18 @@ class App:
         else:
             self.fetch_window=FetchWindow(self.root,human_size,lambda:self.vault)
 
+    def open_transfer(self):
+        from .transfer_gui import TransferWindow
+        if self.transfer_window is not None and self.transfer_window.win.winfo_exists():
+            self.transfer_window.win.lift()
+            self.transfer_window.win.focus_set()
+        else:
+            self.transfer_window=TransferWindow(self.root,human_size,lambda:self.vault)
+
     def close(self):
+        if self.transfer_window is not None and self.transfer_window.win.winfo_exists():
+            if not self.transfer_window.close():
+                return
         if self.fetch_window is not None and self.fetch_window.win.winfo_exists():
             if not self.fetch_window.close():
                 return

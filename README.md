@@ -4,7 +4,7 @@
 A Windows-first GPL-3.0-or-later desktop utility from BAWK Collective.
 CluckPrints complements your antivirus; it does not replace it.
 
-## Preview: 0.1.0-alpha.3
+## Preview: 0.1.0-alpha.4
 
 - Compute SHA-256 and SHA-512 of one explicitly selected regular file, using bounded streaming reads.
 - Paste a reference checksum of exactly 64 or 128 hex digits to compare bytes. Uppercase and surrounding whitespace are accepted. Compare against a separately authenticated reference from the publisher, not a random checksum on the internet.
@@ -29,10 +29,16 @@ digest. ZIP contents are listed separately, with flagged entries first.
 For a public GitHub repo, click **Fetch & Verify…**, paste its repository link (latest stable release) or exact `/releases/tag/version` link, and click **Find release**. Select the payloads and choose a destination root. The program downloads reference files first, refuses missing/conflicting checksums, and creates a new `repo/version` folder only after all selected payloads verify. Each destination copy is read back and checked again. A local `CluckPrints-report.json` records integrity evidence. See [Fetch workflow and limits](docs/FETCH.md).
 
 A Windows CI run builds an **unsigned** portable preview folder inside a ZIP,
-runs synthetic checks against the packaged executable, exercises Inspect, Fetch and Vault windows with a fake release, and launches its desktop window.
+runs synthetic checks against the packaged executable, exercises Inspect, Fetch, Copy & Verify and Vault windows with a fake release, and launches its desktop window.
 Unzip the entire folder and run CluckPrints.exe; keep its internal files alongside it.
 A separately published SHA-256 accompanies the package. Verify the source/commit and
 checksums; do not bypass operating-system or antivirus warnings solely because of a match.
+
+## Copy & Verify — local / NAS and HTTPS (Alpha.4)
+
+Select **Copy & Verify…** to transfer one existing file from your PC, an OS-mounted NAS, or an exact HTTPS/WebDAV file URL. Optionally paste a trusted SHA-256 or SHA-512. Without a trusted hash, a remote file is fetched twice and the two responses must match; local files are fingerprinted, staged and re-read. Staging and final destination are checked and no existing destination is overwritten. A fresh `filename.verified` folder contains the file and a local integrity report.
+
+Direct HTTPS uses normal TLS certificate validation, same-origin redirects only and optional per-job Basic username/password. No credential persistence, no HTTP fallback, no automatic proxy use and no app-enforced VPN lock. WebDAV is exact file GET only (no directory listing/upload). The user must supply the file URL, not a landing page. Query strings are never retained in reports or Vault. Each completed transfer may be explicitly recorded in the existing Vault. See [Copy & Verify](docs/TRANSFER.md).
 
 ## The Vault (optional)
 Open **Vault…** and explicitly create or open a local SQLite database. Inspect compares a completed local fingerprint with the selected Vault; click **Remember inspected file** in the Vault window to save its first observation. Local identity is the absolute file path. Disconnect leaves the database unchanged.
@@ -47,10 +53,13 @@ For Fetch, check **Compare and remember in selected Vault** before the transfer.
 - Signatures are **not** verified in this milestone. Neither are actual archive payloads, CRCs, file types or the contents of encrypted archives.
 - ZIP preview supports regular single-disk ZIP (not ZIP64, split, or self-extracting archives). It rejects malformed directory records, over 8 MiB of directory metadata, or over 10,000 members. Hashing still works if preview is unavailable. The UI displays up to 500 members with observations first, and shows the full count.
 - File metadata is checked before and after the read to catch ordinary concurrent changes. On Windows, fresh read-only handles provide consistent path and file-handle identity and timestamps; path-level creation time is not compared with handle-level change time. This is not a filesystem snapshot or a security boundary against a hostile process; do not verify a file while another program is rewriting it.
-- Only files the user selects are opened. If you explicitly select a network-mounted or cloud-placeholder file, Windows/the filesystem may access the backing provider. Inspect itself makes no network requests. Fetch connects only after user initiation. There is no automatic cloud scan.
+- Only files the user selects are opened. If you explicitly select a network-mounted or cloud-placeholder file, Windows/the filesystem may access the backing provider. Inspect itself makes no network requests. Fetch and direct HTTPS Copy & Verify connect only after user initiation. There is no automatic cloud scan.
 - OS file dialogs and clipboard follow platform policy; no clipboard copy is automatic. No general batch inspection, shell integration, signature verification or VirusTotal lookup yet.
 
 ## Next milestones (not implemented)
+
+- SFTP, WebDAV browsing, additional source protocols, proxy profiles and independent network lock.
+- Release timestamp consistency warnings and optional detailed indicators.
 
 1. Windows Authenticode verification with a clear distinction between embedded signature, signer trust, revocation checking and offline status.
 2. Compare a file against a SHA-256 manifest and read-only batch verification; keep manifests portable and validate paths.
