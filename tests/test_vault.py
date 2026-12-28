@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-import hashlib
+from contextlib import closing
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -63,16 +63,16 @@ class VaultTests(unittest.TestCase):
             Vault(self.db)
         self.assertEqual(self.db.read_bytes(),b"not sqlite")
         self.db.unlink()
-        with sqlite3.connect(self.db) as db:
+        with closing(sqlite3.connect(self.db)) as db, db:
             db.execute("CREATE TABLE unrelated(a)")
         with self.assertRaises(VaultError):
             Vault(self.db)
-        with sqlite3.connect(self.db) as db:
+        with closing(sqlite3.connect(self.db)) as db, db:
             self.assertEqual(db.execute("SELECT count(*) FROM unrelated").fetchone()[0],0)
 
     def test_replaced_schema_is_refused_even_after_opening(self):
         v=Vault.create(self.db)
-        with sqlite3.connect(self.db) as db:
+        with closing(sqlite3.connect(self.db)) as db, db:
             db.execute("CREATE TRIGGER unwanted BEFORE INSERT ON prints BEGIN SELECT 1; END")
         with self.assertRaises(VaultError):
             v.remember(self.record())

@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 import hashlib
+from types import SimpleNamespace
+from unittest.mock import patch
 import io
 from pathlib import Path
 import random
@@ -11,6 +13,7 @@ import unittest
 import warnings
 import zipfile
 
+from cluckprints import core
 from cluckprints.core import (
     BLOCK, MAX_CENTRAL, MAX_MEMBERS, Cancelled, InspectionError,
     compare_hash, fingerprint, inspect_zip, safe_display,
@@ -66,6 +69,43 @@ class CoreTests(unittest.TestCase):
             fingerprint(p, progress=mutate)
         with self.assertRaises(InspectionError):
             fingerprint(self.root)
+
+    def test_windows_path_and_handle_timestamp_representations(self):
+        p = self.root / "example"
+        p.write_bytes(b"synthetic file")
+        real_stat = Path.stat
+
+        def path_stat_with_different_ctime(path, *args, **kwargs):
+            s = real_stat(path, *args, **kwargs)
+            return SimpleNamespace(st_mode=s.st_mode, st_size=s.st_size,
+                st_dev=s.st_dev, st_ino=s.st_ino, st_mtime_ns=s.st_mtime_ns,
+                st_ctime_ns=s.st_ctime_ns+123456789)
+
+        # Model the Windows path-vs-handle ctime discrepancy on any CI host.
+        # All full comparisons must still use the handle metadata.
+        with patch.object(core,"_WINDOWS",True), patch.object(Path,"stat",path_stat_with_different_ctime):
+            self.assertEqual(fingerprint(p).sha256, hashlib.sha256(b"synthetic file").hexdigest())
+
+    def test_windows_handle_path_replacement_still_rejected(self):
+        p = self.root / "example"
+        p.write_bytes(b"synthetic file")
+        real_path_stat = core._path_stat
+        snapshots = 0
+
+        def replaced_path(path):
+            nonlocal snapshots
+            snapshots += 1
+            s = real_path_stat(path)
+            if snapshots == 2:
+                return SimpleNamespace(st_mode=s.st_mode, st_size=s.st_size,
+                    st_dev=s.st_dev, st_ino=s.st_ino+1, st_mtime_ns=s.st_mtime_ns,
+                    st_ctime_ns=s.st_ctime_ns)
+            return s
+
+        with patch.object(core,"_WINDOWS",True), patch.object(core,"_path_stat",replaced_path):
+            with self.assertRaisesRegex(InspectionError,"File changed while"):
+                fingerprint(p)
+        self.assertEqual(snapshots,2)
 
     def zip_data(self):
         out = io.BytesIO()

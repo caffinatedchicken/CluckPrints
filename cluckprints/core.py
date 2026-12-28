@@ -11,6 +11,7 @@ import struct
 import unicodedata
 import zipfile
 
+_WINDOWS = os.name == "nt"
 BLOCK = 1024 * 1024
 MAX_CENTRAL = 8 * 1024 * 1024
 MAX_MEMBERS = 10_000
@@ -87,6 +88,34 @@ def compare_hash(result: Fingerprint, expected: str) -> tuple[str, str]:
 
 def _identity(s):
     return s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns
+
+
+def _open_readonly(path):
+    # O_NONBLOCK avoids hanging on a POSIX FIFO substituted before open.
+    return os.open(path, os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NONBLOCK", 0))
+
+
+def _path_stat(path):
+    """Snapshot the file currently at a path, using comparable metadata.
+
+    Windows CPython can expose creation time in path.stat().st_ctime_ns
+    but NTFS change time in os.fstat().st_ctime_ns. Never compare the two
+    representations. Open a fresh read-only handle for each Windows path
+    snapshot. Keep the handle-based identity, size, mtime AND ctime checks.
+    """
+    s = path.stat()
+    if not stat.S_ISREG(s.st_mode):
+        raise InspectionError("Choose a regular file, not a directory or device.")
+    if not _WINDOWS:
+        return s
+    fd = _open_readonly(path)
+    try:
+        s = os.fstat(fd)
+        if not stat.S_ISREG(s.st_mode):
+            raise InspectionError("Choose a regular file, not a directory or device.")
+        return s
+    finally:
+        os.close(fd)
 
 
 def _preflight(f, size, cancel):
@@ -193,11 +222,8 @@ def fingerprint(path, cancel=None, progress=None) -> Fingerprint:
     """Read one explicitly selected regular file; publish results only on completion."""
     p = Path(path)
     check_cancel(cancel)
-    before_path = p.stat()
-    if not stat.S_ISREG(before_path.st_mode):
-        raise InspectionError("Choose a regular file, not a directory or device.")
-    # O_NONBLOCK avoids hanging on a POSIX FIFO substituted before open.
-    fd = os.open(p, os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NONBLOCK", 0))
+    before_path = _path_stat(p)
+    fd = _open_readonly(p)
     with os.fdopen(fd, "rb") as f:
         before = os.fstat(f.fileno())
         if not stat.S_ISREG(before.st_mode) or _identity(before) != _identity(before_path):
@@ -228,6 +254,6 @@ def fingerprint(path, cancel=None, progress=None) -> Fingerprint:
             except InspectionError as e:
                 archive_error = str(e)
         check_cancel(cancel)
-        if done != size or _identity(os.fstat(f.fileno())) != _identity(before) or _identity(p.stat()) != _identity(before):
+        if done != size or _identity(os.fstat(f.fileno())) != _identity(before) or _identity(_path_stat(p)) != _identity(before):
             raise InspectionError("File changed while being read. Try again.")
         return Fingerprint(size, sha256.hexdigest(), sha512.hexdigest(), archive, archive_error)
