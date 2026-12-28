@@ -42,6 +42,11 @@ class FixtureTransport:
 
 def run():
     root=tk.Tk()
+    errors=[]
+    # A Tcl background error can open a modal window on Windows, hanging CI.
+    # Capture it as a failure instead (not merely suppress it).
+    root.tk.createcommand("bgerror",lambda message:errors.append(str(message)))
+    root.report_callback_exception=lambda exc,value,tb:errors.append(str(value))
     app=App(root)
     transport=FixtureTransport()
     try:
@@ -49,6 +54,8 @@ def run():
             deadline=time.monotonic()+12
             while time.monotonic()<deadline:
                 root.update()
+                if errors:
+                    raise AssertionError("GUI callback failed: "+errors[0])
                 if predicate():
                     return
                 time.sleep(.025)
@@ -78,6 +85,10 @@ def run():
                 assert report["files"][0]["destination_identical"] and transport.calls==3
                 assert app.vault.listing()[0]==1
                 assert f.close()
+                # Process the already scheduled poll while the main window lives.
+                # A destroyed Fetch window must not leave a Tcl background error.
+                closed=time.monotonic()
+                wait(lambda:time.monotonic()-closed>=.15)
                 path=Path(directory)/"local.bin"
                 path.write_bytes(PAYLOAD)
                 app.path.set(str(path))
@@ -90,6 +101,7 @@ def run():
                 wait(lambda:app.worker is None)
                 assert "differs" in app.vault_status.get()
                 assert not app.remember_vault()
+                assert not errors, errors
         return 0
     finally:
         root.destroy()

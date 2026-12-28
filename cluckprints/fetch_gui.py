@@ -103,7 +103,7 @@ class FetchWindow:
         tk.Label(foot,text="Staged temporarily, copied only on checksum match; re-read at destination. No safety verdict.",
                  fg="#a9a7ae",bg="#15151a",anchor="w").pack(fill="x",pady=(5,0))
         self.refresh_buttons()
-        self.win.after(70,self.poll)
+        self.poll_timer=self.win.after(70,self.poll)
         self.entry.focus_set()
 
     def input_changed(self,*_):
@@ -245,6 +245,7 @@ class FetchWindow:
             self.status.set("Cancelling and cleaning staging…")
 
     def poll(self):
+        self.poll_timer=None
         while True:
             try:
                 kind,value=self.events.get_nowait()
@@ -270,12 +271,15 @@ class FetchWindow:
             if self.closing:
                 self.win.destroy()
                 return
-        self.win.after(70,self.poll)
+        self.poll_timer=self.win.after(70,self.poll)
 
     def close(self):
         if self.worker is not None:
             self.closing=True
             self.cancel_job()
             return False
+        if self.poll_timer is not None:
+            self.win.after_cancel(self.poll_timer)
+            self.poll_timer=None
         self.win.destroy()
         return True
