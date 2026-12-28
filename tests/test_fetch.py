@@ -213,6 +213,49 @@ class FetchTests(unittest.TestCase):
             fetch.transfer_release(rel,[1],self.dest,t)
         self.assertEqual(list(target.iterdir()),[])
 
+    def test_vault_rejects_replaced_release_even_with_new_matching_hash(self):
+        from cluckprints.vault import Vault, VaultError
+        import shutil
+        v=Vault.create(self.root/"vault.sqlite3")
+        rel,t=self.fixture()
+        fetch.transfer_release(rel,[1],self.dest,t,vault=v)
+        self.assertEqual(v.listing()[0],1)
+        baseline=v.listing()[1][0][5]
+        shutil.rmtree(self.final)
+        rel,t=self.fixture()
+        new=b"changed but internally consistent"
+        t.data["Player.zip"]=new
+        t.data["Player.zip.sha256"]=(digest(new)+"  Player.zip\n").encode()
+        # Even asset ID changed. The repository + version + asset name stays.
+        assets=tuple(replace(a,id=a.id+20,size=len(t.data[a.name]),digest=digest(t.data[a.name])) for a in rel.assets)
+        rel=replace(rel,assets=assets,id=15)
+        t.assets=assets
+        with self.assertRaisesRegex(VaultError,"Vault mismatch"):
+            fetch.transfer_release(rel,[21],self.dest,t,vault=v)
+        self.assert_clean()
+        self.assertEqual(v.listing()[1][0][5],baseline)
+        # A new version gets a distinct baseline.
+        rel,t=self.fixture()
+        rel=replace(rel,tag="v1.2.4")
+        class NewTagTransport(FakeTransport):
+            @contextmanager
+            def stream(self,url,kind,cancel=None):
+                with super().stream(url.replace("v1.2.4","v1.2.3"),kind,cancel) as response:
+                    yield response
+        fetch.transfer_release(rel,[1],self.dest,NewTagTransport(t.data,t.assets),vault=v)
+        self.assertEqual(v.listing()[0],2)
+
+    def test_vault_cancel_during_destination_copy_adds_no_history(self):
+        from cluckprints.vault import Vault
+        v=Vault.create(self.root/"vault.sqlite3")
+        rel,t=self.fixture()
+        token=threading.Event()
+        with self.assertRaises(Cancelled):
+            fetch.transfer_release(rel,[1],self.dest,t,token,
+                lambda phase,*_: token.set() if phase=="Copying" else None,vault=v)
+        self.assertEqual(v.listing()[0],0)
+        self.assert_clean()
+
     def test_manifest_variations(self):
         a="a"*64
         b="b"*128

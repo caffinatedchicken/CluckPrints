@@ -13,9 +13,11 @@ from .fetch import (GitHubTransport, find_release, parse_repo, transfer_release,
 
 
 class FetchWindow:
-    def __init__(self,parent,human_size):
+    def __init__(self,parent,human_size,get_vault=lambda:None):
         self.parent=parent
         self.human_size=human_size
+        self.get_vault=get_vault
+        self.use_vault=tk.BooleanVar(master=parent,value=False)
         self.win=tk.Toplevel(parent)
         self.win.title("CluckPrints — Fetch & Verify")
         self.win.geometry("1000x660")
@@ -86,6 +88,8 @@ class FetchWindow:
         self.browse.grid(row=1,column=1,padx=(8,0),pady=(5,0))
         self.go=ttk.Button(out,text="Fetch & verify",style="Accent.TButton",command=self.transfer,state="disabled")
         self.go.grid(row=1,column=2,padx=(8,0),pady=(5,0))
+        self.vault_check=ttk.Checkbutton(out,text="Compare and remember in selected Vault (local history)",variable=self.use_vault)
+        self.vault_check.grid(row=2,column=0,columnspan=3,sticky="w",pady=(8,0))
         self.destination.trace_add("write",lambda *_:self.refresh_buttons())
         self.url.trace_add("write",self.input_changed)
         foot=ttk.Frame(box)
@@ -98,6 +102,7 @@ class FetchWindow:
         self.stop.pack(side="right")
         tk.Label(foot,text="Staged temporarily, copied only on checksum match; re-read at destination. No safety verdict.",
                  fg="#a9a7ae",bg="#15151a",anchor="w").pack(fill="x",pady=(5,0))
+        self.refresh_buttons()
         self.win.after(70,self.poll)
         self.entry.focus_set()
 
@@ -117,6 +122,11 @@ class FetchWindow:
     def refresh_buttons(self):
         enabled=self.worker is None and self.release is not None
         self.select_all.configure(state="normal" if enabled else "disabled")
+        if self.worker is None:
+            has_vault=self.get_vault() is not None
+            self.vault_check.configure(state="normal" if has_vault else "disabled")
+            if not has_vault:
+                self.use_vault.set(False)
         count=len(self.selected())
         good=enabled and 0<count<=MAX_SELECTED and bool(self.destination.get().strip())
         self.go.configure(state="normal" if good else "disabled")
@@ -134,7 +144,7 @@ class FetchWindow:
             self.destination.set(path)
 
     def set_busy(self,yes):
-        for c in (self.entry,self.find,self.dest,self.browse):
+        for c in (self.entry,self.find,self.dest,self.browse,self.vault_check):
             c.configure(state="disabled" if yes else "normal")
         self.stop.configure(state="normal" if yes else "disabled")
         if yes:
@@ -169,16 +179,22 @@ class FetchWindow:
             self.status.set("Choose a destination folder.")
             return
         release=self.release
+        vault=self.get_vault() if self.use_vault.get() else None
+        if self.use_vault.get() and vault is None:
+            self.status.set("Choose an existing Vault first.")
+            return
         folder=Path(dest)/release.repo.name/release.tag
         if not messagebox.askyesno("Fetch & verify",
             f"Download {len(selected)} selected payload(s) plus applicable checksums from GitHub?\n\n"
             f"Destination (must not exist):\n{folder}\n\n"
-            "Only matching files are copied. Source checksums are not a malware verdict.",
+            "Only matching files are copied. Source checksums are not a malware verdict."
+            + ("\nVerified payload fingerprints will be retained in this unencrypted Vault:\n"+safe_display(str(vault.path),240) if vault else ""),
             parent=self.win):
             return
         self.status.set("Downloading checksum references and verifying files…")
         ids=[a.id for a in selected]
-        self.start_worker(lambda cancel:("transfer",transfer_release(release,ids,dest,GitHubTransport(),cancel,self.report_progress)))
+        self.start_worker(lambda cancel:("transfer",transfer_release(release,ids,dest,GitHubTransport(),cancel,self.report_progress,vault=vault)))
+        self.use_vault.set(False) # opt in explicitly for each transfer
 
     def start_worker(self,action):
         self.cancel=threading.Event()

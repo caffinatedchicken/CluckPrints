@@ -4,13 +4,13 @@
 A Windows-first GPL-3.0-or-later desktop utility from BAWK Collective.
 CluckPrints complements your antivirus; it does not replace it.
 
-## Preview: 0.1.0-alpha.2
+## Preview: 0.1.0-alpha.3
 
 - Compute SHA-256 and SHA-512 of one explicitly selected regular file, using bounded streaming reads.
 - Paste a reference checksum of exactly 64 or 128 hex digits to compare bytes. Uppercase and surrounding whitespace are accepted. Compare against a separately authenticated reference from the publisher, not a random checksum on the internet.
 - Browse ZIP central-directory metadata without decompressing, extracting, or executing a member. Flag suspicious paths, colliding Windows names, symbolic links, control characters, encryption, executable/script suffixes and unusually high declared compression ratios. These observations are not malware detections.
 - A background worker keeps the desktop responsive, reports progress, supports cancel and refuses a completed fingerprint when detectable file changes occur during inspection.
-- **Inspect** remains offline. **Fetch & Verify** is a separately initiated public GitHub release workflow; it downloads only selected payloads and relevant checksum assets, stages them temporarily, compares published references, copies into a fresh repository/version folder and rehashes the destination files. No tokens, account, telemetry, upload, update checks or automatic network traffic. No automatic history. Hashes can be explicitly copied to the clipboard.
+- **Inspect** remains offline. **Fetch & Verify** is a separately initiated public GitHub release workflow; it downloads only selected payloads and relevant checksum assets, stages them temporarily, compares published references, copies into a fresh repository/version folder and rehashes the destination files. No tokens, account, telemetry, upload, update checks or automatic network traffic. No automatic history by default. Hashes can be explicitly copied to the clipboard.
 
 ## Try it
 
@@ -29,10 +29,17 @@ digest. ZIP contents are listed separately, with flagged entries first.
 For a public GitHub repo, click **Fetch & Verify…**, paste its repository link (latest stable release) or exact `/releases/tag/version` link, and click **Find release**. Select the payloads and choose a destination root. The program downloads reference files first, refuses missing/conflicting checksums, and creates a new `repo/version` folder only after all selected payloads verify. Each destination copy is read back and checked again. A local `CluckPrints-report.json` records integrity evidence. See [Fetch workflow and limits](docs/FETCH.md).
 
 A Windows CI run builds an **unsigned** portable preview folder inside a ZIP,
-runs synthetic checks against the packaged executable, exercises both windows with a fake release, and launches its desktop window.
+runs synthetic checks against the packaged executable, exercises Inspect, Fetch and Vault windows with a fake release, and launches its desktop window.
 Unzip the entire folder and run CluckPrints.exe; keep its internal files alongside it.
 A separately published SHA-256 accompanies the package. Verify the source/commit and
 checksums; do not bypass operating-system or antivirus warnings solely because of a match.
+
+## The Vault (optional)
+Open **Vault…** and explicitly create or open a local SQLite database. Inspect compares a completed local fingerprint with the selected Vault; click **Remember inspected file** in the Vault window to save its first observation. Local identity is the absolute file path. Disconnect leaves the database unchanged.
+
+For Fetch, check **Compare and remember in selected Vault** before the transfer. Prior verified bytes are matched by repository, exact release tag and case-normalized asset name (not asset ID). A changed same-version asset is blocked even if its replacement published checksums match. New fingerprints are recorded only after checksum and destination re-read succeed. Cancelled or failed verification does not add a baseline. No existing baseline is silently overwritten. A repeat matching fingerprint does not duplicate its baseline. A new version is independent.
+
+**Standard Vault is unencrypted** and contains local paths, source names, versions, dates, sizes and checksums, not file contents. No automatic creation, retention or upload. Open an existing database again after restarting. Private/password-encrypted Vault is future work; use a trusted local encrypted volume if needed. The first observation cannot prove authenticity, and a process with write access to the database can tamper with it. See [Vault details](docs/VAULT.md).
 
 ## Limits
 
@@ -47,7 +54,7 @@ checksums; do not bypass operating-system or antivirus warnings solely because o
 
 1. Windows Authenticode verification with a clear distinction between embedded signature, signer trust, revocation checking and offline status.
 2. Compare a file against a SHA-256 manifest and read-only batch verification; keep manifests portable and validate paths.
-3. Optional, explicit history and change snapshots, local only; delete and export with user control.
+3. Private Vault, baseline review/history management, and read-only folder change snapshots.
 4. An explicitly opted-in **hash-only** reputation lookup, with destination and privacy implications shown before networking. No file upload. This is not a malware verdict.
 5. CluckingFiles integration via an explicit local action. Never require either program to run.
 

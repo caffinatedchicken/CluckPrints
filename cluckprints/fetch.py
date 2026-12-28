@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Explicit public GitHub release fetch. No login, execution or file upload."""
-from contextlib import contextmanager
+from contextlib import contextmanager, ExitStack
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import json
@@ -16,6 +16,7 @@ from urllib.request import build_opener, HTTPRedirectHandler, HTTPSHandler, Requ
 
 from . import __version__
 from .core import BLOCK, Cancelled, InspectionError, check_cancel, fingerprint
+from .vault import release_record
 
 MAX_JSON = 2 * BLOCK
 MAX_CHECKSUM = BLOCK
@@ -393,7 +394,7 @@ def _copy_verified(src,dst,original,cancel,progress,created):
         raise FetchError("Destination checksum mismatch.")
 
 
-def transfer_release(release,selected_ids,destination,transport,cancel=None,progress=None):
+def transfer_release(release,selected_ids,destination,transport,cancel=None,progress=None,vault=None):
     """Stage selected assets locally, verify publisher references, copy and rehash.
 
     Exclusively create a new destination version folder after all downloaded
@@ -421,7 +422,7 @@ def transfer_release(release,selected_ids,destination,transport,cancel=None,prog
     if os.path.lexists(final):
         raise FetchError("Destination version already exists. Nothing overwritten.")
     # Only open paths derived from validated asset names and created by this job.
-    with tempfile.TemporaryDirectory(prefix="CluckPrints-") as directory:
+    with tempfile.TemporaryDirectory(prefix="CluckPrints-") as directory, ExitStack() as stack:
         stage=Path(directory)
         fingerprints={}
         manifest_data={}
@@ -452,6 +453,12 @@ def transfer_release(release,selected_ids,destination,transport,cancel=None,prog
                     raise FetchError("Downloaded file does not match its published checksum. Nothing copied.")
             fingerprints[a.id]=fp
 
+        check_cancel(cancel)
+        # Hold a single Vault guard through copy and re-read. No new history
+        # is recorded on cancellation, bad reference or incomplete copy.
+        remember = None
+        if vault is not None:
+            remember = stack.enter_context(vault.guard([release_record(release,a,fingerprints[a.id]) for a in payloads]))
         check_cancel(cancel)
         repo_dir.mkdir(exist_ok=True)
         if not _path_is_plain_dir(repo_dir):
@@ -497,6 +504,8 @@ def transfer_release(release,selected_ids,destination,transport,cancel=None,prog
                 f.flush()
                 os.fsync(f.fileno())
             check_cancel(cancel)
+            if remember is not None:
+                remember()
             marker.unlink()
             finished=True
             return Transfer(final,len(payloads),len(related))

@@ -9,6 +9,7 @@ from tkinter import filedialog, ttk
 
 from . import __version__
 from .core import Cancelled, InspectionError, compare_hash, fingerprint, safe_display
+from .vault import VaultError, local_record
 
 BG = "#15151a"
 PANEL = "#202129"
@@ -50,6 +51,9 @@ class App:
         self.progress = tk.DoubleVar()
         self.result = None
         self.fetch_window = None
+        self.vault_window = None
+        self.vault = None
+        self.vault_status = tk.StringVar(value="Vault off · no history retained")
         self.worker = None
         self.cancel = None
         self.events = queue.Queue()
@@ -84,6 +88,7 @@ class App:
         tk.Label(header, text="CLUCKPRINTS", font=("Segoe UI", 23, "bold"),
                  fg=GOLD, bg=BG).pack(side="left")
         ttk.Button(header,text="Fetch & Verify…",command=self.open_fetch).pack(side="right",padx=(12,0))
+        ttk.Button(header,text="Vault…",command=self.open_vault).pack(side="right",padx=(12,0))
         tk.Label(header, text="LOCAL  /  READ ONLY", font=("Segoe UI", 10, "bold"),
                  fg=MUTED, bg=BG).pack(side="right", pady=8)
 
@@ -120,6 +125,9 @@ class App:
             self.copy_buttons.append(button)
         self.compare_label = tk.Label(hashes,textvariable=self.comparison,bg=PANEL,fg=MUTED,anchor="w")
         self.compare_label.grid(row=2,column=0,columnspan=3,sticky="ew",pady=(8,0))
+
+        self.vault_label = tk.Label(hashes,textvariable=self.vault_status,bg=PANEL,fg=MUTED,anchor="w")
+        self.vault_label.grid(row=3,column=0,columnspan=3,sticky="ew",pady=(4,0))
 
         archive = ttk.Frame(outer,style="Panel.TFrame",padding=14)
         archive.pack(fill="both",expand=True)
@@ -168,6 +176,7 @@ class App:
         self.archive_status.set("ZIP directory preview will appear here.")
         self.progress.set(0)
         self.refresh_comparison()
+        self.refresh_vault()
 
     def path_changed(self,*_):
         if self.worker is None:
@@ -262,6 +271,7 @@ class App:
         self.refresh_comparison()
         self.progress.set(100)
         self.status.set("Fingerprint complete. No safety verdict.")
+        self.refresh_vault()
         if r.archive_error:
             self.archive_status.set("ZIP preview unavailable: "+r.archive_error+" Hashes are still complete.")
         elif r.archive is not None:
@@ -282,13 +292,58 @@ class App:
             except tk.TclError:
                 self.status.set("Could not access the clipboard.")
 
+    def refresh_vault(self):
+        color=MUTED
+        msg="Vault off · no history retained"
+        if self.vault:
+            msg="Vault connected · no automatic local history"
+            if self.result is not None:
+                try:
+                    code=self.vault.compare(local_record(self.path.get(),self.result))
+                    msg,color={
+                        "new":("Vault · no prior baseline",MUTED),
+                        "match":("Vault · matches prior observation",GREEN),
+                        "changed":("Vault · file differs from prior baseline",RED),
+                    }[code]
+                except VaultError as e:
+                    msg,color=str(e),GOLD
+        self.vault_status.set(msg)
+        self.vault_label.configure(fg=color)
+        if self.fetch_window is not None and self.fetch_window.win.winfo_exists():
+            self.fetch_window.refresh_buttons()
+
+    def remember_vault(self):
+        if self.vault is None or self.result is None or self.worker is not None:
+            self.vault_status.set("Choose a Vault and complete an inspection first.")
+            return False
+        # A known mismatch against a supplied checksum cannot be saved as a baseline.
+        if self.expected.get().strip() and compare_hash(self.result,self.expected.get())[0]!="match":
+            self.vault_status.set("Supplied checksum is invalid or does not match. Baseline not saved.")
+            return False
+        try:
+            self.vault.remember(local_record(self.path.get(),self.result))
+        except VaultError as e:
+            self.vault_status.set(str(e))
+            self.vault_label.configure(fg=RED)
+            return False
+        self.refresh_vault()
+        return True
+
+    def open_vault(self):
+        from .vault_gui import VaultWindow
+        if self.vault_window is not None and self.vault_window.win.winfo_exists():
+            self.vault_window.refresh()
+            self.vault_window.win.lift()
+        else:
+            self.vault_window=VaultWindow(self)
+
     def open_fetch(self):
         from .fetch_gui import FetchWindow
         if self.fetch_window is not None and self.fetch_window.win.winfo_exists():
             self.fetch_window.win.lift()
             self.fetch_window.win.focus_set()
         else:
-            self.fetch_window=FetchWindow(self.root,human_size)
+            self.fetch_window=FetchWindow(self.root,human_size,lambda:self.vault)
 
     def close(self):
         if self.fetch_window is not None and self.fetch_window.win.winfo_exists():

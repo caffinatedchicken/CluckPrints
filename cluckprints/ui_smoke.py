@@ -55,6 +55,9 @@ def run():
             raise AssertionError("Packaged UI fixture did not complete")
         with tempfile.TemporaryDirectory() as directory:
             with patch.object(fetch_gui,"GitHubTransport",return_value=transport), patch.object(fetch_gui.messagebox,"askyesno",return_value=True):
+                app.open_vault()
+                app.vault_window.select(str(Path(directory)/"vault.sqlite3"),True)
+                assert app.vault is not None
                 app.open_fetch()
                 root.update()
                 f=app.fetch_window
@@ -64,6 +67,7 @@ def run():
                 wait(lambda:f.worker is None)
                 assert f.release and f.tree.exists("1") and transport.calls==2
                 f.destination.set(directory)
+                f.use_vault.set(True)
                 f.tree.selection_set("1")
                 f.transfer()
                 wait(lambda:f.worker is None)
@@ -72,7 +76,20 @@ def run():
                 report=json.loads((folder/"CluckPrints-report.json").read_text())
                 assert report["files"][0]["sha256"]==CHECKSUM
                 assert report["files"][0]["destination_identical"] and transport.calls==3
+                assert app.vault.listing()[0]==1
                 assert f.close()
+                path=Path(directory)/"local.bin"
+                path.write_bytes(PAYLOAD)
+                app.path.set(str(path))
+                app.start()
+                wait(lambda:app.worker is None)
+                assert app.remember_vault()
+                assert app.vault.listing()[0]==2
+                path.write_bytes(b"changed")
+                app.start()
+                wait(lambda:app.worker is None)
+                assert "differs" in app.vault_status.get()
+                assert not app.remember_vault()
         return 0
     finally:
         root.destroy()
