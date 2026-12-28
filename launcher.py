@@ -20,6 +20,9 @@ def main():
             if compare_hash(result, expected)[0] != "match" or not result.archive or len(result.archive.entries) != 1:
                 return 1
         return 0
+    if sys.argv[1:] == ["--ui-self-test"]:
+        from cluckprints.ui_smoke import run
+        return run()
     from cluckprints.gui import main as gui_main
     gui_main()
     return 0

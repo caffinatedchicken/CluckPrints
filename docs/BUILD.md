@@ -14,8 +14,8 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe tools\package_preview.py
 ```
 
-The packaged smoke check uses an isolated synthetic ZIP and exits 0 on success.
-The workflow additionally checks that the real GUI starts, has a window and closes.
+The packaged smoke check uses a synthetic ZIP and exits 0 on success.
+The workflow additionally exercises the packaged Fetch UI with a fake public release, no actual network, and checks that the real GUI starts, has a window and closes.
 See `.github/workflows/preview.yml` for the tested sequence. The preview is an
 unsigned test artifact, not a release or independent security certification.
 The package script emits the SHA-256 of the entire ZIP; the adjacent text file

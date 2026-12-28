@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Synthetic packaged GUI scenario. Only used via the explicit test flag."""
+from contextlib import contextmanager
+import hashlib
+import io
+import json
+from pathlib import Path
+import tempfile
+import time
+import tkinter as tk
+from unittest.mock import patch
+
+from .gui import App
+from . import fetch_gui
+
+PAYLOAD=b"CluckPrints synthetic fixture; not executable"
+NAME="fixture.bin"
+CHECKSUM=hashlib.sha256(PAYLOAD).hexdigest()
+
+
+class FixtureTransport:
+    def __init__(self):
+        self.calls=0
+
+    def metadata(self,url,cancel=None):
+        self.calls+=1
+        if url.endswith("/releases/latest"):
+            return {"id":22,"tag_name":"v0.1","draft":False,"prerelease":False,"published_at":"2026-12-27T12:00:00Z"}
+        if url.endswith("/releases/22/assets?per_page=100&page=1"):
+            return [{"id":1,"name":NAME,"size":len(PAYLOAD),"digest":"sha256:"+CHECKSUM}]
+        raise AssertionError("Unexpected synthetic metadata endpoint")
+
+    @contextmanager
+    def stream(self,url,kind,cancel=None):
+        self.calls+=1
+        if not url.endswith("/releases/download/v0.1/"+NAME):
+            raise AssertionError("Unexpected synthetic asset endpoint")
+        with io.BytesIO(PAYLOAD) as data:
+            data.headers={"Content-Length":str(len(PAYLOAD))}
+            yield data
+
+
+def run():
+    root=tk.Tk()
+    app=App(root)
+    transport=FixtureTransport()
+    try:
+        def wait(predicate):
+            deadline=time.monotonic()+12
+            while time.monotonic()<deadline:
+                root.update()
+                if predicate():
+                    return
+                time.sleep(.025)
+            raise AssertionError("Packaged UI fixture did not complete")
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.object(fetch_gui,"GitHubTransport",return_value=transport), patch.object(fetch_gui.messagebox,"askyesno",return_value=True):
+                app.open_fetch()
+                root.update()
+                f=app.fetch_window
+                assert f.win.winfo_exists() and transport.calls==0
+                f.url.set("https://github.com/fixture/CluckPrints")
+                f.lookup()
+                wait(lambda:f.worker is None)
+                assert f.release and f.tree.exists("1") and transport.calls==2
+                f.destination.set(directory)
+                f.tree.selection_set("1")
+                f.transfer()
+                wait(lambda:f.worker is None)
+                folder=Path(directory)/"CluckPrints"/"v0.1"
+                assert (folder/NAME).read_bytes()==PAYLOAD
+                report=json.loads((folder/"CluckPrints-report.json").read_text())
+                assert report["files"][0]["sha256"]==CHECKSUM
+                assert report["files"][0]["destination_identical"] and transport.calls==3
+                assert f.close()
+        return 0
+    finally:
+        root.destroy()

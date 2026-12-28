@@ -31,6 +31,9 @@ jobs:
           $check = Start-Process $exe -ArgumentList '--self-test' -PassThru
           if (-not $check.WaitForExit(30000)) { $check.Kill(); throw 'Packaged self-test timed out' }
           if ($check.ExitCode -ne 0) { throw 'Packaged self-test failed' }
+          $uiCheck = Start-Process $exe -ArgumentList '--ui-self-test' -PassThru
+          if (-not $uiCheck.WaitForExit(45000)) { $uiCheck.Kill(); throw 'Packaged Fetch UI test timed out' }
+          if ($uiCheck.ExitCode -ne 0) { throw 'Packaged Fetch UI test failed' }
           $app = Start-Process $exe -PassThru
           try {
             $deadline = (Get-Date).AddSeconds(30)

@@ -49,6 +49,7 @@ class App:
         self.status = tk.StringVar(value="Ready")
         self.progress = tk.DoubleVar()
         self.result = None
+        self.fetch_window = None
         self.worker = None
         self.cancel = None
         self.events = queue.Queue()
@@ -82,6 +83,7 @@ class App:
         header.pack(fill="x", pady=(0, 15))
         tk.Label(header, text="CLUCKPRINTS", font=("Segoe UI", 23, "bold"),
                  fg=GOLD, bg=BG).pack(side="left")
+        ttk.Button(header,text="Fetch & Verify…",command=self.open_fetch).pack(side="right",padx=(12,0))
         tk.Label(header, text="LOCAL  /  READ ONLY", font=("Segoe UI", 10, "bold"),
                  fg=MUTED, bg=BG).pack(side="right", pady=8)
 
@@ -280,7 +282,18 @@ class App:
             except tk.TclError:
                 self.status.set("Could not access the clipboard.")
 
+    def open_fetch(self):
+        from .fetch_gui import FetchWindow
+        if self.fetch_window is not None and self.fetch_window.win.winfo_exists():
+            self.fetch_window.win.lift()
+            self.fetch_window.win.focus_set()
+        else:
+            self.fetch_window=FetchWindow(self.root,human_size)
+
     def close(self):
+        if self.fetch_window is not None and self.fetch_window.win.winfo_exists():
+            if not self.fetch_window.close():
+                return
         if self.cancel:
             self.cancel.set()
         self.root.destroy()

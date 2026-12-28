@@ -12,6 +12,6 @@ References:
 - https://pyinstaller.org/en/stable/license.html
 
 Preview distinction: the toolchain uses downloads on CI to prepare a build;
-the installed application has no internet feature. A release must have a
+the installed application starts offline; the user-started Fetch route is described in FETCH.md. A release must have a
 complete corresponding-source and runtime notice audit. The CI package includes
 the interpreter license/available Tcl/Tk notices, project source and instructions.
