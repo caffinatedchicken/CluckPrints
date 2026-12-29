@@ -4,7 +4,7 @@
 A Windows-first GPL-3.0-or-later desktop utility from BAWK Collective.
 CluckPrints complements your antivirus; it does not replace it.
 
-## Preview: 0.1.0-alpha.5
+## Preview: 0.1.0-alpha.6
 
 - Compute SHA-256 and SHA-512 of one explicitly selected regular file, using bounded streaming reads.
 - Paste a reference checksum of exactly 64 or 128 hex digits to compare bytes. Uppercase and surrounding whitespace are accepted. Compare against a separately authenticated reference from the publisher, not a random checksum on the internet.
@@ -41,6 +41,10 @@ Select **Copy & Verify…** to transfer one existing file from your PC, an OS-mo
 Direct HTTPS uses normal TLS certificate validation, same-origin redirects only and optional per-job Basic username/password. No credential persistence, no HTTP fallback, no automatic proxy use and no app-enforced VPN lock. WebDAV is exact file GET only (no directory listing/upload). The user must supply the file URL, not a landing page. Query strings are never retained in reports or Vault. Each completed transfer may be explicitly recorded in the existing Vault. See [Copy & Verify](docs/TRANSFER.md).
 
 ## CluckWatch — repository subscriptions (Alpha.5)
+
+Alpha.6 makes the file and repository tables resize within their dialogs,
+keeping the destination, action buttons and status text visible at smaller
+window sizes and larger font scales. No download or verification behavior changed.
 
 Open **Watch…** and explicitly create or open a local unencrypted Watchlist.
 Subscribe to public GitHub repository URLs, then use **Check selected** or

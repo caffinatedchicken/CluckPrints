@@ -8,6 +8,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from .core import Cancelled, InspectionError, safe_display, check_cancel
 from .fetch import GitHubTransport
+from .layout import keep_dialog_minimum
 from .watch import Watchlist, Check, check
 
 
@@ -17,7 +18,6 @@ class WatchWindow:
         self.win=tk.Toplevel(app.root)
         self.win.title("CluckPrints — CluckWatch")
         self.win.geometry("1000x610")
-        self.win.minsize(760,500)
         self.win.protocol("WM_DELETE_WINDOW",self.close)
         self.store=None
         self.entries={}
@@ -32,17 +32,20 @@ class WatchWindow:
 
         box=ttk.Frame(self.win,padding=18)
         box.pack(fill="both",expand=True)
-        ttk.Label(box,text="CLUCKWATCH",font=("Segoe UI",22,"bold"),foreground="#e7b66c").pack(anchor="w",pady=(0,8))
+        box.columnconfigure(0,weight=1)
+        box.rowconfigure(4,weight=1)
+        ttk.Label(box,text="CLUCKWATCH",font=("Segoe UI",22,"bold"),foreground="#e7b66c").grid(row=0,column=0,sticky="w",pady=(0,8))
         stores=ttk.Frame(box)
-        stores.pack(fill="x")
+        stores.grid(row=1,column=0,sticky="ew")
         self.new=ttk.Button(stores,text="New Watchlist…",command=self.create)
         self.new.pack(side="left",padx=(0,8))
         self.open_button=ttk.Button(stores,text="Open Watchlist…",command=self.open)
         self.open_button.pack(side="left")
-        ttk.Label(box,textvariable=self.status,wraplength=900).pack(anchor="w",pady=(6,10))
+        self.status_label=ttk.Label(box,textvariable=self.status,wraplength=650)
+        self.status_label.grid(row=2,column=0,sticky="ew",pady=(6,10))
 
         bar=ttk.Frame(box,style="Panel.TFrame",padding=12)
-        bar.pack(fill="x")
+        bar.grid(row=3,column=0,sticky="ew")
         bar.columnconfigure(0,weight=1)
         ttk.Label(bar,text="Public GitHub repository URL",style="Panel.TLabel").grid(row=0,column=0,columnspan=3,sticky="w")
         self.entry=ttk.Entry(bar,textvariable=self.url)
@@ -54,10 +57,10 @@ class WatchWindow:
         self.entry.bind("<Return>",lambda _:self.add())
 
         panel=ttk.Frame(box,style="Panel.TFrame",padding=12)
-        panel.pack(fill="both",expand=True,pady=12)
+        panel.grid(row=4,column=0,sticky="nsew",pady=12)
         table=ttk.Frame(panel,style="Panel.TFrame")
         table.pack(fill="both",expand=True)
-        self.tree=ttk.Treeview(table,columns=("repo","fetched","latest","status"),show="headings",selectmode="browse")
+        self.tree=ttk.Treeview(table,columns=("repo","fetched","latest","status"),show="headings",selectmode="browse",height=2)
         for c,title,w in (("repo","Repository",340),("fetched","Last fetched",130),("latest","Latest observed",150),("status","Check result",230)):
             self.tree.heading(c,text=title)
             self.tree.column(c,width=w,minwidth=90)
@@ -81,9 +84,12 @@ class WatchWindow:
         self.stop_button.pack(side="left")
         self.fetch_button=ttk.Button(controls,text="Fetch & verify…",style="Accent.TButton",command=self.open_fetch)
         self.fetch_button.pack(side="right")
-        ttk.Label(box,textvariable=self.detail,wraplength=900).pack(anchor="w")
-        ttk.Label(box,text="Release metadata is not a verified download. No automatic installation. Public API limits apply.",foreground="#a9a7ae").pack(anchor="w",pady=(5,0))
+        self.detail_label=ttk.Label(box,textvariable=self.detail,wraplength=650)
+        self.detail_label.grid(row=5,column=0,sticky="ew")
+        self.disclaimer=ttk.Label(box,text="Release metadata is not a verified download. No automatic installation. Public API limits apply.",foreground="#a9a7ae",wraplength=650)
+        self.disclaimer.grid(row=6,column=0,sticky="ew",pady=(5,0))
         self.refresh()
+        keep_dialog_minimum(self.win,box,760,480,self.status,self.detail)
         self.timer=self.win.after(70,self.poll)
 
     def choose(self,new):

@@ -9,6 +9,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from .core import Cancelled, InspectionError, safe_display
+from .layout import keep_dialog_minimum
 from .fetch import (GitHubTransport, find_release, parse_repo, transfer_release,
                     MAX_ASSET, MAX_SELECTED, MANIFESTS, SUFFIXES)
 
@@ -25,7 +26,6 @@ class FetchWindow:
         self.win=tk.Toplevel(parent)
         self.win.title("CluckPrints — Fetch & Verify")
         self.win.geometry("1000x660")
-        self.win.minsize(800,570)
         self.win.configure(bg="#15151a")
         self.win.protocol("WM_DELETE_WINDOW",self.close)
 
@@ -43,29 +43,33 @@ class FetchWindow:
 
         box=ttk.Frame(self.win,padding=18)
         box.pack(fill="both",expand=True)
+        # Only the scrollable asset list gets spare height. Fixed controls
+        # below it must not be squeezed out by the Treeview request.
+        box.columnconfigure(0,weight=1)
+        box.rowconfigure(2,weight=1)
         head=ttk.Frame(box)
-        head.pack(fill="x",pady=(0,12))
+        head.grid(row=0,column=0,sticky="ew",pady=(0,12))
         tk.Label(head,text="FETCH & VERIFY",font=("Segoe UI",22,"bold"),
                  fg="#e7b66c",bg="#15151a").pack(side="left")
         tk.Label(head,text="PUBLIC GITHUB  /  EXPLICIT HTTPS",font=("Segoe UI",10,"bold"),
                  fg="#a9a7ae",bg="#15151a").pack(side="right",pady=8)
         row=ttk.Frame(box,style="Panel.TFrame",padding=12)
-        row.pack(fill="x")
+        row.grid(row=1,column=0,sticky="ew")
         row.columnconfigure(0,weight=1)
         ttk.Label(row,text="GitHub repository or exact release URL",style="Panel.TLabel").grid(row=0,column=0,columnspan=2,sticky="w")
         self.entry=ttk.Entry(row,textvariable=self.url)
         self.entry.grid(row=1,column=0,sticky="ew",pady=(5,8))
         self.find=ttk.Button(row,text="Find release",style="Accent.TButton",command=self.lookup)
         self.find.grid(row=1,column=1,padx=(8,0),pady=(5,8))
-        ttk.Label(row,textvariable=self.summary,style="Muted.TLabel",wraplength=790).grid(row=2,column=0,columnspan=2,sticky="w")
+        ttk.Label(row,textvariable=self.summary,style="Muted.TLabel",wraplength=680).grid(row=2,column=0,columnspan=2,sticky="w")
         self.entry.bind("<Return>",lambda _:self.lookup())
 
         listbox=ttk.Frame(box,style="Panel.TFrame",padding=12)
-        listbox.pack(fill="both",expand=True,pady=12)
+        listbox.grid(row=2,column=0,sticky="nsew",pady=12)
         ttk.Label(listbox,text="Select release files (checksum assets included automatically)",style="Panel.TLabel").pack(anchor="w",pady=(0,8))
         pane=ttk.Frame(listbox,style="Panel.TFrame")
         pane.pack(fill="both",expand=True)
-        self.tree=ttk.Treeview(pane,columns=("name","size","reference"),show="headings",selectmode="extended")
+        self.tree=ttk.Treeview(pane,columns=("name","size","reference"),show="headings",selectmode="extended",height=2)
         for col,title,width in (("name","Asset",420),("size","Size",120),("reference","Published reference",270)):
             self.tree.heading(col,text=title)
             self.tree.column(col,width=width,minwidth=100,stretch=col!="size")
@@ -83,7 +87,7 @@ class FetchWindow:
         self.select_all.pack(anchor="w",pady=(8,0))
 
         out=ttk.Frame(box,style="Panel.TFrame",padding=12)
-        out.pack(fill="x")
+        out.grid(row=3,column=0,sticky="ew")
         out.columnconfigure(0,weight=1)
         ttk.Label(out,text="Destination root (new repository/version folder)",style="Panel.TLabel").grid(row=0,column=0,columnspan=3,sticky="w")
         self.dest=ttk.Entry(out,textvariable=self.destination)
@@ -97,15 +101,19 @@ class FetchWindow:
         self.destination.trace_add("write",lambda *_:self.refresh_buttons())
         self.url.trace_add("write",self.input_changed)
         foot=ttk.Frame(box)
-        foot.pack(fill="x",pady=(12,0))
-        ttk.Progressbar(foot,maximum=100,variable=self.progress).pack(fill="x")
+        foot.grid(row=4,column=0,sticky="ew",pady=(12,0))
+        self.progressbar=ttk.Progressbar(foot,maximum=100,variable=self.progress)
+        self.progressbar.pack(fill="x")
         statusrow=ttk.Frame(foot)
         statusrow.pack(fill="x",pady=(6,0))
-        ttk.Label(statusrow,textvariable=self.status,wraplength=730).pack(side="left",fill="x",expand=True)
+        statusrow.columnconfigure(0,weight=1)
+        self.status_label=ttk.Label(statusrow,textvariable=self.status,wraplength=520)
+        self.status_label.grid(row=0,column=0,sticky="ew",padx=(0,8))
         self.stop=ttk.Button(statusrow,text="Cancel",command=self.cancel_job,state="disabled")
-        self.stop.pack(side="right")
-        tk.Label(foot,text="Staged temporarily, copied only on checksum match; re-read at destination. No safety verdict.",
-                 fg="#a9a7ae",bg="#15151a",anchor="w").pack(fill="x",pady=(5,0))
+        self.stop.grid(row=0,column=1,sticky="e")
+        self.disclaimer=ttk.Label(foot,text="Staged temporarily, copied only on checksum match; re-read at destination. No safety verdict.",
+                 foreground="#a9a7ae",wraplength=680)
+        self.disclaimer.pack(fill="x",pady=(5,0))
         self.refresh_buttons()
         if self.pinned is not None:
             self.url.set("https://github.com/"+pinned.repo.owner+"/"+pinned.repo.name+"/releases/tag/"+quote(pinned.tag,safe=""))
@@ -113,6 +121,7 @@ class FetchWindow:
             self.pick_payloads()
             self.entry.configure(state="disabled")
             self.find.configure(state="disabled")
+        keep_dialog_minimum(self.win,box,800,540,self.summary,self.status)
         self.poll_timer=self.win.after(70,self.poll)
         self.entry.focus_set()
 

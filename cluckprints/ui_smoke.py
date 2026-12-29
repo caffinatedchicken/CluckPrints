@@ -13,6 +13,26 @@ from unittest.mock import patch
 from .gui import App
 from . import fetch_gui, transfer_gui, watch_gui
 
+
+def assert_visible(window, *widgets):
+    """Mapped is not enough: a child can be mapped outside its client area."""
+    window.update_idletasks()
+    for widget in widgets:
+        assert widget.winfo_ismapped(), str(widget) + " is not mapped"
+        y = widget.winfo_rooty() - window.winfo_rooty()
+        x = widget.winfo_rootx() - window.winfo_rootx()
+        assert 0 <= y and y + widget.winfo_height() <= window.winfo_height(), (str(widget), y, widget.winfo_height(), window.winfo_height())
+        assert 0 <= x and x + widget.winfo_width() <= window.winfo_width(), (str(widget), x, widget.winfo_width(), window.winfo_width())
+        assert widget.winfo_height() >= widget.winfo_reqheight(), str(widget) + " is cropped"
+
+
+def compact_layout(window, *widgets):
+    window.update_idletasks()
+    width, height = window.minsize()
+    window.geometry(f"{width}x{height}")
+    window.update()
+    assert_visible(window, *widgets)
+
 PAYLOAD=b"CluckPrints synthetic fixture; not executable"
 NAME="fixture.bin"
 CHECKSUM=hashlib.sha256(PAYLOAD).hexdigest()
@@ -73,6 +93,8 @@ def run():
                 f.lookup()
                 wait(lambda:f.worker is None)
                 assert f.release and f.tree.exists("1") and transport.calls==2
+                compact_layout(f.win,f.select_all,f.dest,f.browse,f.go,f.vault_check,f.progressbar,f.status_label,f.stop,f.disclaimer)
+                assert f.tree.bbox("1"), "First asset must remain visible"
                 f.destination.set(directory)
                 f.use_vault.set(True)
                 f.tree.selection_set("1")
@@ -83,6 +105,7 @@ def run():
                 report=json.loads((folder/"CluckPrints-report.json").read_text())
                 assert report["files"][0]["sha256"]==CHECKSUM
                 assert report["files"][0]["destination_identical"] and transport.calls==3
+                assert_visible(f.win,f.go,f.progressbar,f.status_label,f.stop,f.disclaimer)
                 assert app.vault.listing()[0]==1
                 assert f.close()
                 # Process the already scheduled poll while the main window lives.
@@ -149,10 +172,13 @@ def run():
                     w.start(False)
                     wait(lambda:w.worker is None)
                     assert w.results["fixture/cluckprints"].allowed and wt.calls==2
+                    compact_layout(w.win,w.check_one,w.check_all,w.stop_button,w.fetch_button,w.status_label,w.detail_label,w.disclaimer)
+                    assert w.tree.bbox("fixture/cluckprints")
                     w.tree.selection_set("fixture/cluckprints")
                     w.open_fetch()
                     wf=app.fetch_window
                     assert wf.pinned and not w.store.entries()[0].fetched
+                    compact_layout(wf.win,wf.select_all,wf.dest,wf.go,wf.progressbar,wf.status_label,wf.stop,wf.disclaimer)
                     target=Path(directory)/"watched"
                     target.mkdir()
                     wf.destination.set(str(target))
@@ -164,6 +190,27 @@ def run():
                 assert w.close()
                 closed=time.monotonic()
                 wait(lambda:time.monotonic()-closed>=.15)
+                # Exercise a larger font/DPI scale and wrapped status/path
+                # text, independently of the test runner display defaults.
+                previous_scale=float(root.tk.call("tk","scaling"))
+                root.tk.call("tk","scaling",2.0)
+                try:
+                    app.open_fetch()
+                    large=app.fetch_window
+                    large.summary.set("Saved and rechecked: "+("synthetic folder / "*18))
+                    large.status.set("Synthetic verification warning: "+("file evidence "*15))
+                    compact_layout(large.win,large.select_all,large.dest,large.browse,large.go,
+                                   large.vault_check,large.progressbar,large.status_label,large.stop,large.disclaimer)
+                    assert large.close()
+                    app.open_watch()
+                    bigger=app.watch_window
+                    bigger.status.set("Synthetic watchlist: "+("long folder / "*18))
+                    bigger.detail.set("Synthetic warning: "+("metadata evidence "*14))
+                    compact_layout(bigger.win,bigger.check_one,bigger.check_all,bigger.stop_button,
+                                   bigger.fetch_button,bigger.status_label,bigger.detail_label,bigger.disclaimer)
+                    assert bigger.close()
+                finally:
+                    root.tk.call("tk","scaling",previous_scale)
                 assert not errors, errors
         return 0
     finally:
