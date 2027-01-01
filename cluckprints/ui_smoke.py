@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 from .gui import App
 from . import fetch_gui, transfer_gui, watch_gui
+from .tray_notice import TrayNotice
 
 
 def assert_visible(window, *widgets):
@@ -186,7 +187,7 @@ def run():
                     w.start(False)
                     wait(lambda:w.worker is None)
                     assert w.results["fixture/cluckprints"].allowed and wt.calls==2
-                    compact_layout(w.win,w.check_one,w.check_all,w.stop_button,w.fetch_button,w.recheck_button,w.status_label,w.detail_label,w.disclaimer)
+                    compact_layout(w.win,w.check_one,w.check_all,w.stop_button,w.fetch_button,w.recheck_button,w.status_label,w.detail_label,w.disclaimer,w.live_button,w.live_label,w.alert_label)
                     assert w.tree.bbox("fixture/cluckprints")
                     w.tree.selection_set("fixture/cluckprints")
                     w.open_fetch()
@@ -211,6 +212,56 @@ def run():
                     assert rr.result and rr.result.matched==1 and rr.result.watch_checked
                     assert wt.calls==5
                     assert rr.close()
+                    # Native notification area may not exist on CI desktops.
+                    # Smoke the actual platform call and cleanup; UI behavior
+                    # below uses a synthetic tray, not a notification server.
+                    native=TrayNotice(w.win)
+                    native.open()
+                    native.close()
+                    class FakeTray:
+                        active=False
+                        notices=[]
+                        def open(self):
+                            self.active=True
+                            return True
+                        def notify(self,title,message,warning=False):
+                            self.notices.append((title,message,warning))
+                            return True
+                        def close(self):
+                            self.active=False
+                    w.tray=FakeTray()
+                    # Opening a Watchlist does not arm a background job.
+                    assert not w.schedule.enabled and wt.calls==5
+                    w.interval.set("2 hours")
+                    w.live_button.invoke()
+                    wait(lambda:w.schedule.enabled and w.schedule.next_due is not None and wt.calls>=7 and w.worker is None)
+                    assert wt.calls==7 and not w.tray.notices # last fetched tag unchanged
+                    assert "next check" in w.live_text.get()
+                    # Synthetic metadata change: same tag, new asset digest.
+                    class Replaced(FixtureTransport):
+                        def metadata(self,url,cancel=None):
+                            data=super().metadata(url,cancel)
+                            if isinstance(data,list):
+                                data[0]["digest"]="sha256:"+"f"*64
+                            return data
+                    replacement=Replaced()
+                    with patch.object(watch_gui,"GitHubTransport",return_value=replacement):
+                        w.schedule.next_due=0
+                        wait(lambda:replacement.calls==2 and w.worker is None and w.schedule.next_due is not None)
+                        assert len(w.tray.notices)==1 and w.tray.notices[0][2]
+                        assert not w.results["fixture/cluckprints"].allowed
+                        assert "release changed" in w.last_alert.get()
+                        compact_layout(w.win,w.live_button,w.interval_box,w.live_label,w.alert_label,
+                                       w.check_one,w.check_all,w.stop_button,w.fetch_button,w.recheck_button,w.disclaimer)
+                        w.schedule.next_due=0
+                        wait(lambda:replacement.calls==4 and w.worker is None and w.schedule.next_due is not None)
+                        assert len(w.tray.notices)==1 # identical warning not repeated
+                        w.live_button.invoke()
+                        assert not w.schedule.enabled and not w.tray.active
+                        before=replacement.calls
+                        closed=time.monotonic()
+                        wait(lambda:time.monotonic()-closed>=.2)
+                        assert replacement.calls==before
                 assert w.close()
                 closed=time.monotonic()
                 wait(lambda:time.monotonic()-closed>=.15)
@@ -231,7 +282,7 @@ def run():
                     bigger.status.set("Synthetic watchlist: "+("long folder / "*18))
                     bigger.detail.set("Synthetic warning: "+("metadata evidence "*14))
                     compact_layout(bigger.win,bigger.check_one,bigger.check_all,bigger.stop_button,
-                                   bigger.fetch_button,bigger.recheck_button,bigger.status_label,bigger.detail_label,bigger.disclaimer)
+                                   bigger.fetch_button,bigger.recheck_button,bigger.status_label,bigger.detail_label,bigger.disclaimer,bigger.live_button,bigger.live_label,bigger.alert_label)
                     assert bigger.close()
                 finally:
                     root.tk.call("tk","scaling",previous_scale)

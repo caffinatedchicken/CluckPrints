@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Explicit local repository subscriptions and first-seen release metadata.
 
-No polling, credentials, background network traffic or installation. A watch
+No credentials or installation. Explicit session-only polling uses this same
+metadata path. A watch
 snapshot is observed metadata, not a publisher signature or verified bytes.
 """
 from contextlib import contextmanager
@@ -22,6 +23,10 @@ DATE_WARNING_DAYS=30
 
 
 class WatchError(InspectionError):
+    pass
+
+
+class MetadataBudget(InspectionError):
     pass
 
 
@@ -233,13 +238,15 @@ class Watchlist:
 
 
 def check(entry,watchlist,transport,cancel=None):
-    """One user-initiated check of latest and last fetched (if distinct)."""
+    """One explicitly authorized check of latest and last fetched (if distinct)."""
     check_cancel(cancel)
     latest=find_release(entry.repo,transport,cancel)
     previous=None
     if entry.fetched and entry.fetched!=latest.tag:
         try:
             previous=find_release(Repo(entry.repo.owner,entry.repo.name,entry.fetched),transport,cancel)
+        except MetadataBudget:
+            raise
         except InspectionError as err:
             if "rate-limited" in str(err):
                 raise

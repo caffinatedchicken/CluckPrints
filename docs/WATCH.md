@@ -1,7 +1,8 @@
 # CluckWatch — Alpha.5
 
 A separate, optional local Watchlist for public GitHub software releases.
-No login, tokens, scheduling, startup scan, notification daemon or telemetry.
+No login, tokens, startup scan, notification daemon or telemetry. Optional
+session-only scheduling is explicitly enabled, never implicit.
 
 1. Open **Watch…**, then explicitly create or open a Watchlist database. It is
    standard, unencrypted SQLite, separate from Vault. Nothing is retained if
@@ -53,4 +54,32 @@ The Watchlist stores repository names, observed release metadata and the
 destination root of the latest completed watched Fetch. It never contains
 raw downloads, credentials, query strings or URLs with embedded tokens.
 Keep it on trusted local storage. Watchlist and Vault do not upload history.
-No independent background system tray service or scheduled polling yet.
+## Alpha.8 — The Watchin' BAWK
+
+1. Open a Watchlist, subscribe to the repositories you choose and select
+   **2 hours**, **4 hours** (default), or **24 hours**. Click **Start monitoring**
+   and confirm the network scope. A first check runs now. After each batch the
+   next check is scheduled at the selected interval.
+2. While the Watch window is open (minimized is fine), the same existing
+   read-only GitHub release lookup and immutable metadata comparisons run.
+   No asset downloads. At most one automatic batch at a time; it defers
+   while a Fetch job is in progress, does not queue missed checks and limits
+   each automatic batch to 45 metadata requests. On budget exhaustion or a
+   GitHub rate-limit/refusal it stops the batch, labels uncompleted checks and
+   starts with deferred repositories next time. No rapid retries.
+3. New available tags, changed release metadata, date gaps and failed/unavailable
+   checks are shown in the list and summarized once per unchanged alert in
+   this monitoring session. Notification area messages contain only counts,
+   not names or local paths; open CluckWatch for details. Native Windows
+   notification delivery is best effort (Explorer, notification settings and
+   Do Not Disturb can prevent display). The icon is a status indicator, not a
+   tray-only application; use the normal taskbar to restore the window.
+4. **Stop monitoring** cancels an active automatic batch and removes its tray
+   icon. Closing the window also stops monitoring. Changing Watchlists requires
+   stopping first. Restarting never reopens a database or automatically connects.
+   No autostart, background service, separate daemon, auto-install or automatic
+   security advisory scanning in this preview.
+5. The report is metadata evidence, not proof of authenticity or byte
+   verification. Failures are not claims of a compromise, and silence is not
+   a malware verdict. GitHub public API limits still apply.
+

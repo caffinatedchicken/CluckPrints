@@ -4,13 +4,13 @@
 A Windows-first GPL-3.0-or-later desktop utility from BAWK Collective.
 CluckPrints complements your antivirus; it does not replace it.
 
-## Preview: 0.1.0-alpha.7
+## Preview: 0.1.0-alpha.8
 
 - Compute SHA-256 and SHA-512 of one explicitly selected regular file, using bounded streaming reads.
 - Paste a reference checksum of exactly 64 or 128 hex digits to compare bytes. Uppercase and surrounding whitespace are accepted. Compare against a separately authenticated reference from the publisher, not a random checksum on the internet.
 - Browse ZIP central-directory metadata without decompressing, extracting, or executing a member. Flag suspicious paths, colliding Windows names, symbolic links, control characters, encryption, executable/script suffixes and unusually high declared compression ratios. These observations are not malware detections.
 - A background worker keeps the desktop responsive, reports progress, supports cancel and refuses a completed fingerprint when detectable file changes occur during inspection.
-- **Inspect** remains offline. **Fetch & Verify** is a separately initiated public GitHub release workflow; it downloads only selected payloads and relevant checksum assets, stages them temporarily, compares published references, copies into a fresh repository/version folder and rehashes the destination files. No tokens, account, telemetry, upload, update checks or automatic network traffic. No automatic history by default. Hashes can be explicitly copied to the clipboard.
+- **Inspect** remains offline. **Fetch & Verify** is a separately initiated public GitHub release workflow; it downloads only selected payloads and relevant checksum assets, stages them temporarily, compares published references, copies into a fresh repository/version folder and rehashes the destination files. No tokens, account, telemetry, upload or implicit networking. Optional Watch monitoring is separately enabled. No automatic history by default. Hashes can be explicitly copied to the clipboard.
 
 ## Try it
 
@@ -48,7 +48,7 @@ window sizes and larger font scales. No download or verification behavior change
 
 Open **Watch…** and explicitly create or open a local unencrypted Watchlist.
 Subscribe to public GitHub repository URLs, then use **Check selected** or
-**Check all**. No account, scheduled checks or startup networking. It remembers
+**Check all**. No account or startup networking. Optional in-session scheduling is off by default. It remembers
 the first observed release and asset IDs, hashes, sizes and dates for each seen
 tag. A changed known tag is blocked rather than silently updating the
 observation. It also rechecks the last fetched release when latest differs.
@@ -61,6 +61,18 @@ updates the last-fetched version. A fresh version folder is always used. No
 automatic install, overwrite or release activation. For optional byte history
 select an existing Vault in Fetch; the Watchlist by itself tracks metadata.
 See [CluckWatch](docs/WATCH.md).
+
+## The Watchin' BAWK (Alpha.8)
+
+Start monitoring from an explicitly opened CluckWatch Watchlist. Choose every
+2, 4 or 24 hours (4 hours default). It checks now, then at the selected interval
+while the window remains open, including minimized. It stops on toggle-off or
+close and never restarts automatically. It uses only bounded public GitHub
+metadata requests. New/different releases, changed metadata, date warnings and
+unavailable checks are reported once per unchanged alert in a session. Windows
+notification area delivery is best effort; the Watch window always has the
+results. No automatic download, installation, advisory lookup or Windows startup
+registration. [Monitoring details](docs/WATCH.md).
 
 ## Verify existing files (Alpha.7)
 
