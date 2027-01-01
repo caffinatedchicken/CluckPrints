@@ -2,7 +2,7 @@
 """Keep fixed dialog controls reachable at the actual Tk font/DPI size."""
 
 
-def keep_dialog_minimum(window, content, width, height, *messages):
+def keep_dialog_minimum(window, content, width, height, *messages, fit_width=False):
     """The content grid has a short scrollable list as its sole expanding row.
 
     Let Tk measure the fixed controls and wrapped messages. A static minimum
@@ -18,7 +18,8 @@ def keep_dialog_minimum(window, content, width, height, *messages):
             # The label geometry requests are processed before measuring.
             content.update_idletasks()
             if window.winfo_exists():
-                window.minsize(width, max(height, content.winfo_reqheight()))
+                window.minsize(max(width, content.winfo_reqwidth()) if fit_width else width,
+                               max(height, content.winfo_reqheight()))
 
     def schedule(*_):
         nonlocal pending

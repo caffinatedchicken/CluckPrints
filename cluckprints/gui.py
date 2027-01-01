@@ -11,6 +11,7 @@ from . import __version__
 from .core import Cancelled, InspectionError, compare_hash, fingerprint, safe_display
 from .vault import VaultError, local_record
 from .reputation import open_report
+from .layout import keep_dialog_minimum
 
 BG = "#15151a"
 PANEL = "#202129"
@@ -87,8 +88,12 @@ class App:
 
         outer = ttk.Frame(root, padding=20)
         outer.pack(fill="both", expand=True)
+        # Only the scrollable archive expands; fixed controls and the footer
+        # must keep their requested size even when the window is shortened.
+        outer.columnconfigure(0,weight=1)
+        outer.rowconfigure(3,weight=1)
         header = ttk.Frame(outer)
-        header.pack(fill="x", pady=(0, 15))
+        header.grid(row=0,column=0,sticky="ew",pady=(0,15))
         tk.Label(header, text="CLUCKPRINTS", font=("Segoe UI", 23, "bold"),
                  fg=GOLD, bg=BG).pack(side="left")
         ttk.Button(header,text="Fetch & Verify…",command=self.open_fetch).pack(side="right",padx=(12,0))
@@ -97,7 +102,7 @@ class App:
         ttk.Button(header,text="Vault…",command=self.open_vault).pack(side="right",padx=(12,0))
 
         self.input_panel = ttk.Frame(outer, style="Panel.TFrame", padding=14)
-        self.input_panel.pack(fill="x", pady=(0, 12))
+        self.input_panel.grid(row=1,column=0,sticky="ew",pady=(0,12))
         self.input_panel.columnconfigure(0, weight=1)
         ttk.Label(self.input_panel, text="File to inspect", style="Panel.TLabel").grid(row=0,column=0,sticky="w")
         self.entry = ttk.Entry(self.input_panel, textvariable=self.path)
@@ -109,7 +114,8 @@ class App:
         self.stop_button = ttk.Button(self.input_panel,text="Cancel",command=self.stop,state="disabled")
         self.stop_button.grid(row=1,column=3,padx=(8,0),sticky="ew",pady=(5,8))
         self.entry.bind("<Return>", lambda _: self.start())
-        ttk.Label(self.input_panel,textvariable=self.file_info,style="Muted.TLabel").grid(row=2,column=0,columnspan=4,sticky="w")
+        self.file_info_label=ttk.Label(self.input_panel,textvariable=self.file_info,style="Muted.TLabel",wraplength=680)
+        self.file_info_label.grid(row=2,column=0,columnspan=4,sticky="w")
         ttk.Label(self.input_panel,text="Expected SHA-256 or SHA-512 (optional)",style="Panel.TLabel").grid(row=3,column=0,columnspan=4,sticky="w",pady=(12,0))
         self.reference = ttk.Entry(self.input_panel,textvariable=self.expected)
         self.reference.grid(row=4,column=0,columnspan=4,sticky="ew",pady=(5,0))
@@ -117,7 +123,7 @@ class App:
         self.path.trace_add("write", self.path_changed)
 
         hashes = ttk.Frame(outer, style="Panel.TFrame", padding=14)
-        hashes.pack(fill="x", pady=(0,12))
+        hashes.grid(row=2,column=0,sticky="ew",pady=(0,12))
         hashes.columnconfigure(1,weight=1)
         self.copy_buttons = []
         for i,(name,var) in enumerate((("SHA-256",self.sha256),("SHA-512",self.sha512))):
@@ -127,10 +133,10 @@ class App:
             button=ttk.Button(hashes,text="Copy",command=lambda v=var:self.copy(v),state="disabled")
             button.grid(row=i,column=2,padx=(8,0),pady=4)
             self.copy_buttons.append(button)
-        self.compare_label = tk.Label(hashes,textvariable=self.comparison,bg=PANEL,fg=MUTED,anchor="w")
+        self.compare_label = tk.Label(hashes,textvariable=self.comparison,bg=PANEL,fg=MUTED,anchor="w",justify="left",wraplength=680)
         self.compare_label.grid(row=2,column=0,columnspan=3,sticky="ew",pady=(8,0))
 
-        self.vault_label = tk.Label(hashes,textvariable=self.vault_status,bg=PANEL,fg=MUTED,anchor="w")
+        self.vault_label = tk.Label(hashes,textvariable=self.vault_status,bg=PANEL,fg=MUTED,anchor="w",justify="left",wraplength=680)
         self.vault_label.grid(row=3,column=0,columnspan=3,sticky="ew",pady=(4,0))
 
         self.reputation_label = ttk.Label(hashes,text="Reputation · not checked locally",style="Muted.TLabel")
@@ -139,12 +145,15 @@ class App:
         self.reputation_button.grid(row=4,column=2,sticky="e",pady=(4,0))
 
         archive = ttk.Frame(outer,style="Panel.TFrame",padding=14)
-        archive.pack(fill="both",expand=True)
-        ttk.Label(archive,text="ZIP contents · metadata only",style="Panel.TLabel",font=("Segoe UI",12,"bold")).pack(anchor="w")
-        ttk.Label(archive,textvariable=self.archive_status,style="Muted.TLabel",wraplength=730).pack(anchor="w",pady=(5,10))
+        archive.grid(row=3,column=0,sticky="nsew")
+        archive.columnconfigure(0,weight=1)
+        archive.rowconfigure(2,weight=1)
+        ttk.Label(archive,text="ZIP contents · metadata only",style="Panel.TLabel",font=("Segoe UI",12,"bold")).grid(row=0,column=0,sticky="w")
+        self.archive_label=ttk.Label(archive,textvariable=self.archive_status,style="Muted.TLabel",wraplength=680)
+        self.archive_label.grid(row=1,column=0,sticky="w",pady=(5,10))
         table = ttk.Frame(archive,style="Panel.TFrame")
-        table.pack(fill="both",expand=True)
-        self.tree=ttk.Treeview(table,columns=("name","size","flags"),show="headings",selectmode="browse")
+        table.grid(row=2,column=0,sticky="nsew")
+        self.tree=ttk.Treeview(table,columns=("name","size","flags"),show="headings",selectmode="browse",height=3)
         self.tree.heading("name",text="Member")
         self.tree.heading("size",text="Declared size")
         self.tree.heading("flags",text="Observations")
@@ -162,11 +171,17 @@ class App:
         self.tree.tag_configure("flag",foreground=GOLD)
 
         footer = ttk.Frame(outer)
-        footer.pack(fill="x",pady=(12,0))
-        ttk.Progressbar(footer,maximum=100,variable=self.progress).pack(fill="x")
-        ttk.Label(footer,textvariable=self.status).pack(anchor="w",pady=(5,0))
-        tk.Label(footer,bg=BG,fg=MUTED,anchor="w",text="A matching checksum confirms the reference bytes, not that a file is safe.  ·  "+__version__).pack(fill="x")
-        self.root.after(70,self.poll)
+        footer.grid(row=4,column=0,sticky="ew",pady=(12,0))
+        self.progressbar=ttk.Progressbar(footer,maximum=100,variable=self.progress)
+        self.progressbar.pack(fill="x")
+        self.status_label=ttk.Label(footer,textvariable=self.status,wraplength=680)
+        self.status_label.pack(anchor="w",pady=(5,0))
+        self.disclaimer=tk.Label(footer,bg=BG,fg=MUTED,anchor="w",justify="left",wraplength=680,
+            text="A matching checksum confirms the reference bytes, not that a file is safe.  ·  "+__version__)
+        self.disclaimer.pack(fill="x")
+        keep_dialog_minimum(root,outer,800,640,self.file_info,self.comparison,self.vault_status,
+                            self.archive_status,self.status,fit_width=True)
+        self.timer=self.root.after(70,self.poll)
         self.entry.focus_set()
 
     def choose(self):
@@ -269,7 +284,7 @@ class App:
                 self.status.set("Cancelled. No complete result retained." if cancelled else value)
                 continue
             self.show(value)
-        self.root.after(70,self.poll)
+        self.timer=self.root.after(70,self.poll)
 
     def show(self,r):
         self.result=r
@@ -419,6 +434,7 @@ class App:
                 return
         if self.cancel:
             self.cancel.set()
+        self.root.after_cancel(self.timer)
         self.root.destroy()
 
 

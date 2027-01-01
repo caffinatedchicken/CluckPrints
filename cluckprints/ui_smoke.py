@@ -136,7 +136,12 @@ def run():
                 assert app.remember_vault()
                 assert app.vault.listing()[0]==2
                 # The shortcut sends only the computed digest after explicit consent.
-                compact_layout(root,app.reputation_button,app.reputation_label)
+                compact_layout(root,app.entry,app.browse,app.start_button,app.stop_button,
+                               app.reference,app.reputation_button,app.reputation_label,app.tree,
+                               app.progressbar,app.status_label,app.disclaimer)
+                root.geometry(f"{root.winfo_width()}x{root.winfo_height()+120}")
+                root.update()
+                assert_visible(root,app.progressbar,app.status_label,app.disclaimer)
                 with patch.object(reputation.webbrowser,"open",return_value=True) as browser:
                     app.expected.set("f"*64)
                     with patch.object(fetch_gui.messagebox,"askyesno",return_value=False):
@@ -302,6 +307,17 @@ def run():
                     compact_layout(bigger.win,bigger.check_one,bigger.check_all,bigger.stop_button,
                                    bigger.fetch_button,bigger.recheck_button,bigger.status_label,bigger.detail_label,bigger.disclaimer,bigger.live_button,bigger.live_label,bigger.alert_label)
                     assert bigger.close()
+                    # Instantiate Inspect at increased scaling, not just its dialogs.
+                    large_main=App(tk.Toplevel(root))
+                    large_main.file_info.set("long file name "*12)
+                    large_main.archive_status.set("synthetic ZIP warning "*12)
+                    large_main.status.set("synthetic status details "*10)
+                    compact_layout(large_main.root,large_main.entry,large_main.browse,
+                        large_main.start_button,large_main.stop_button,large_main.file_info_label,
+                        large_main.reference,large_main.reputation_button,large_main.reputation_label,
+                        large_main.archive_label,large_main.tree,large_main.progressbar,
+                        large_main.status_label,large_main.disclaimer)
+                    large_main.close()
                 finally:
                     root.tk.call("tk","scaling",previous_scale)
                 assert not errors, errors

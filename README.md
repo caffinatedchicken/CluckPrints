@@ -4,13 +4,15 @@
 A Windows-first GPL-3.0-or-later desktop utility from BAWK Collective.
 CluckPrints complements your antivirus; it does not replace it.
 
-## Preview: 0.1.0-alpha.9
+## Preview: 0.1.0-alpha.10
 
 - Compute SHA-256 and SHA-512 of one explicitly selected regular file, using bounded streaming reads.
 - Paste a reference checksum of exactly 64 or 128 hex digits to compare bytes. Uppercase and surrounding whitespace are accepted. Compare against a separately authenticated reference from the publisher, not a random checksum on the internet.
 - Browse ZIP central-directory metadata without decompressing, extracting, or executing a member. Flag suspicious paths, colliding Windows names, symbolic links, control characters, encryption, executable/script suffixes and unusually high declared compression ratios. These observations are not malware detections.
 - A background worker keeps the desktop responsive, reports progress, supports cancel and refuses a completed fingerprint when detectable file changes occur during inspection.
 - **Inspect** remains offline. **Fetch & Verify** is a separately initiated public GitHub release workflow; it downloads only selected payloads and relevant checksum assets, stages them temporarily, compares published references, copies into a fresh repository/version folder and rehashes the destination files. No tokens, account, telemetry, upload or implicit networking. Optional Watch monitoring is separately enabled. No automatic history by default. Hashes can be explicitly copied to the clipboard.
+
+Alpha.10 keeps the Inspect footer, safety notice and controls visible at the measured minimum window size, including longer messages and larger text scaling. Only the ZIP list expands; no verification behavior changed.
 
 ## Try it
 
