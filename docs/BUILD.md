@@ -1,15 +1,16 @@
 # Preview build
 
-The app source uses the Python 3.12 standard library (including Tcl/Tk supplied
+The app source uses the Python 3.14 standard library (including Tcl/Tk supplied
 with desktop Python). No application-level package dependencies. For Windows
 x64 CI we use an isolated Python environment and PyInstaller only at build time.
 
 From the repo root on Windows PowerShell:
 ```powershell
-py -3.12 -m venv .venv
+py -3.14 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-build.txt
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 .\.venv\Scripts\python.exe -m PyInstaller --noconfirm --clean --onedir --windowed --noupx --name CluckPrints launcher.py
+.\.venv\Scripts\python.exe tools\package_preview.py --prepare-runtime
 & .\dist\CluckPrints\CluckPrints.exe --self-test
 .\.venv\Scripts\python.exe tools\package_preview.py
 ```
@@ -28,3 +29,12 @@ CI checkout/source commit. RUNTIME-INVENTORY.txt lists each bundled runtime
 file with its byte size and SHA-256. These records are review evidence, not a
 completed distribution-license audit or a reproducibility guarantee. See
 [release checklist](RELEASE.md).
+
+RC.2 pins Python 3.14.11 and requires OpenSSL 3.5.10 or later in the 3.5 LTS
+series. The preparation step removes separately collected Microsoft runtime
+DLLs before the packaged tests; it never edits the OS or Python installation.
+The target is Windows 10/11 x64 with the current Microsoft Visual C++ v14 x64
+runtime installed if Windows does not already have it. No silent installation.
+The packager refuses a residual standalone Microsoft runtime DLL or a native
+library not byte-identical to one in the build interpreter's runtime folders.
+See [RUNTIME-LICENSES.md](RUNTIME-LICENSES.md) for precise terms and source URLs.

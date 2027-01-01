@@ -6,6 +6,9 @@ import sys
 def main():
     # Deliberately deterministic, synthetic package smoke test; no user files.
     if sys.argv[1:] == ["--self-test"]:
+        if getattr(sys, "frozen", False):
+            from cluckprints.build_runtime import validate_runtime
+            validate_runtime()
         import tempfile
         from pathlib import Path
         import hashlib

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0-rc.2 — runtime maintenance candidate
+
+- Build with pinned CPython 3.14.11 (official Windows OpenSSL 3.5.10 and Tcl/Tk 9.0.5).
+- Windows 10/11 system CRT and separately installed Microsoft Visual C++ v14 x64 runtime; no standalone Microsoft runtime DLLs in the package.
+- Check toolchain versions, native binary origin and separate license notices; include exact runtime inventory.
+- No new application functions, networking, data collection or automatic installation.
+- Windows CI and review of the resulting bundle still required before release.
+
 ## 0.1.0-rc.1 — first release candidate
 
 - Offline file inspection: SHA-256 / SHA-512, reference comparison, bounded ZIP metadata preview and optional explicitly opened VirusTotal hash report.

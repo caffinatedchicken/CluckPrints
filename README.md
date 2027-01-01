@@ -4,7 +4,7 @@
 A Windows-first GPL-3.0-or-later desktop utility from BAWK Collective.
 CluckPrints complements your antivirus; it does not replace it.
 
-## Release candidate: 0.1.0-rc.1
+## Release candidate: 0.1.0-rc.2
 
 Unsigned Windows test candidate; not a public release. See [release checklist](docs/RELEASE.md) and [changelog](CHANGELOG.md).
 
@@ -20,7 +20,7 @@ Alpha.10 keeps the Inspect footer, safety notice and controls visible at the mea
 
 ## Try it
 
-With Python 3.12 and Tk installed, from the repository root:
+With Python 3.14 and Tk installed, from the repository root:
 
 ```sh
 python launcher.py
@@ -47,6 +47,9 @@ For a public GitHub repo, click **Fetch & Verify…**, paste its repository link
 A Windows CI run builds an **unsigned** portable preview folder inside a ZIP,
 runs synthetic checks against the packaged executable, exercises Inspect, Fetch, Copy & Verify, Vault and Watch windows with a fake release, and launches its desktop window.
 Unzip the entire folder and run CluckPrints.exe; keep its internal files alongside it.
+The RC.2 Windows x64 package targets Windows 10/11 and uses the installed
+Microsoft Visual C++ v14 x64 runtime. If it is missing, install the
+[official Microsoft redistributable](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist) separately. CluckPrints does not bundle, download or install this runtime. No Python installation is needed for the packaged app.
 A separately published SHA-256 accompanies the package. Verify the source/commit and
 checksums; do not bypass operating-system or antivirus warnings solely because of a match.
 
