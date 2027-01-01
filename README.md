@@ -4,7 +4,9 @@
 A Windows-first GPL-3.0-or-later desktop utility from BAWK Collective.
 CluckPrints complements your antivirus; it does not replace it.
 
-## Preview: 0.1.0-alpha.13
+## Release candidate: 0.1.0-rc.1
+
+Unsigned Windows test candidate; not a public release. See [release checklist](docs/RELEASE.md) and [changelog](CHANGELOG.md).
 
 - Compute SHA-256 and SHA-512 of one explicitly selected regular file, using bounded streaming reads.
 - Paste a reference checksum of exactly 64 or 128 hex digits to compare bytes. Uppercase and surrounding whitespace are accepted. Compare against a separately authenticated reference from the publisher, not a random checksum on the internet.

@@ -21,3 +21,10 @@ unsigned test artifact, not a release or independent security certification.
 The package script emits the SHA-256 of the entire ZIP; the adjacent text file
 is not itself signed. Source and notices are included. Before a public release,
 audit the exact runtime redistributables and license notices and record the build dependencies.
+
+The candidate ZIP filename includes the application version. BUILD-INFO.txt
+records the actual Python version, runtime library versions, build packages and
+CI checkout/source commit. RUNTIME-INVENTORY.txt lists each bundled runtime
+file with its byte size and SHA-256. These records are review evidence, not a
+completed distribution-license audit or a reproducibility guarantee. See
+[release checklist](RELEASE.md).
