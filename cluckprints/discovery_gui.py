@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from .core import Cancelled, InspectionError
-from .discovery import CATEGORIES, SORTS, search, search_url, similar_names
+from .discovery import CATEGORIES, SORTS, search, search_url, similar_names, open_project
 from .layout import keep_dialog_minimum
 from .fetch import GitHubTransport
 
@@ -84,6 +84,8 @@ class DiscoveryWindow:
         self.fetch_button.pack(side="right")
         self.watch_button=ttk.Button(controls,text="Prepare subscription…",command=lambda:self.handoff(True))
         self.watch_button.pack(side="right",padx=(0,8))
+        self.project_button=ttk.Button(controls,text="Open project on GitHub…",command=self.visit)
+        self.project_button.pack(side="right",padx=(0,8))
         self.disclaimer=ttk.Label(box,text="Stars, topics and repository metadata are not reviews or safety checks. No files downloaded. Search limits apply.",foreground="#a9a7ae",wraplength=680)
         self.disclaimer.grid(row=5,column=0,sticky="w",pady=(6,0))
         self.refresh_buttons()
@@ -101,7 +103,7 @@ class DiscoveryWindow:
             widget.configure(state="disabled" if busy else "normal")
         for widget in (self.category_box,self.sort_box):
             widget.configure(state="disabled" if busy else "readonly")
-        for widget in (self.fetch_button,self.watch_button):
+        for widget in (self.fetch_button,self.watch_button,self.project_button):
             widget.configure(state="normal" if row and not busy else "disabled")
         self.stop_button.configure(state="normal" if busy else "disabled")
 
@@ -160,6 +162,11 @@ class DiscoveryWindow:
         if self.rows:
             self.tree.selection_set(next(iter(self.rows)))
         self.selection()
+
+    def visit(self):
+        row=self.selected()
+        if self.worker is None and row is not None:
+            self.summary.set(open_project(row.repo))
 
     def handoff(self,watch):
         row=self.selected()

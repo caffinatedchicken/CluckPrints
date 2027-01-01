@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 import threading
 import unittest
+from unittest.mock import patch
 from datetime import date
 from urllib.parse import urlsplit, parse_qs
 
 from cluckprints.core import Cancelled
-from cluckprints.discovery import DiscoveryError, search, search_url, similar_names
+from cluckprints.discovery import DiscoveryError, search, search_url, similar_names, open_project
+from cluckprints.fetch import Repo
 
 
 def fixture(name="fixture/CluckPrints",**changes):
@@ -79,3 +81,15 @@ class DiscoveryTests(unittest.TestCase):
         with self.assertRaises(Cancelled):
             search("test","Any","Most starred",cancel=cancel,transport=t)
         self.assertEqual(len(t.calls),1)
+
+    def test_project_browser_is_canonical_and_refuses_bad_identity(self):
+        r=search("test","Any","Most starred",transport=Transport([fixture()])).repositories[0]
+        with patch("cluckprints.discovery.webbrowser.open",return_value=True) as browser:
+            self.assertIn("Invalid repository",open_project(Repo("x","y/releases/tag/z")))
+            self.assertIn("Invalid repository",open_project(Repo("x","y","v1")))
+            self.assertIn("Invalid repository",open_project(Repo("x","y?example=1")))
+            browser.assert_not_called()
+            self.assertIn("Browser requested",open_project(r.repo))
+            browser.assert_called_once_with("https://github.com/fixture/CluckPrints",new=2)
+            browser.return_value=False
+            self.assertIn("Could not open browser",open_project(r.repo))

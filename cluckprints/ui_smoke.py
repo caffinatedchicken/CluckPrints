@@ -12,7 +12,7 @@ from tkinter import ttk
 from unittest.mock import patch
 
 from .gui import App, FIELD, INK, PANEL, MUTED, GOLD
-from . import fetch_gui, transfer_gui, watch_gui, reputation, discovery_gui
+from . import fetch_gui, transfer_gui, watch_gui, reputation, discovery_gui, discovery
 from .tray_notice import TrayNotice
 
 
@@ -334,15 +334,20 @@ def run():
                     d.category.set("Music & audio")
                     root.update()
                     assert not dt.calls and d.fetch_button.instate(["disabled"])
+                    assert d.project_button.instate(["disabled"])
                     d.top_button.invoke()
                     wait(lambda:d.worker is None)
                     assert len(dt.calls)==1 and "per_page=10" in dt.calls[0]
                     assert len(d.rows)==2 and "Similar name" in d.detail.get()
                     compact_layout(d.win,d.entry,d.category_box,d.sort_box,d.archive_check,d.search_button,
                         d.top_button,d.tree,d.status_label,d.detail_label,d.watch_button,d.fetch_button,
-                        d.stop_button,d.disclaimer)
+                        d.stop_button,d.project_button,d.disclaimer)
                     d.tree.selection_set("fixture/cluckprints")
                     root.update()
+                    with patch.object(discovery.webbrowser,"open",return_value=True) as browser:
+                        d.project_button.invoke()
+                        browser.assert_called_once_with("https://github.com/fixture/CluckPrints",new=2)
+                    assert len(dt.calls)==1
                     d.fetch_button.invoke()
                     assert app.fetch_window.url.get()=="https://github.com/fixture/CluckPrints"
                     assert app.fetch_window.release is None and app.fetch_window.worker is None
@@ -394,7 +399,7 @@ def run():
                     compact_layout(large_d.win,large_d.entry,large_d.search_button,large_d.top_button,
                         large_d.category_box,large_d.sort_box,large_d.archive_check,large_d.tree,
                         large_d.status_label,large_d.detail_label,large_d.watch_button,large_d.fetch_button,
-                        large_d.stop_button,large_d.disclaimer)
+                        large_d.stop_button,large_d.project_button,large_d.disclaimer)
                     large_main.close()
                 finally:
                     root.tk.call("tk","scaling",previous_scale)

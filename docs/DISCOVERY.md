@@ -23,6 +23,8 @@ Near-name hints use a deliberately simple normalization of repository names
 within the returned page; the full owner/repository remains visible. This is
 not a global impersonation detector and does not establish a trusted publisher.
 
+Open project on GitHub opens only the canonical owner/repository URL in the default browser after an explicit click. It does not open metadata-supplied links, retrieve the page, log in or star anything. Browser networking and history follow the browser's own settings.
+
 Prepare Fetch/Prepare subscription prefill only a validated canonical repository
 URL. Explicitly find the release to check checksums or open/select a Watchlist
 and click Subscribe. No implicit downloads, subscriptions, or baseline changes.

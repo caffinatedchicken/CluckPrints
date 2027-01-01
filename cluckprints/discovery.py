@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import re
+import webbrowser
 from urllib.parse import urlencode
 
 from .core import InspectionError, check_cancel, safe_display
@@ -154,3 +155,21 @@ def similar_names(rows):
         if len(name)>=3:
             groups.setdefault(name,[]).append(r.key)
     return {key for values in groups.values() if len(values)>1 for key in values}
+
+
+def open_project(repo):
+    """Only open a canonical public repository page, never a supplied link."""
+    try:
+        if not isinstance(repo,Repo) or repo.tag is not None:
+            raise DiscoveryError("Choose a public repository.")
+        url=repo_url(repo)
+        if parse_repo(url)!=repo:
+            raise DiscoveryError("Invalid repository identity.")
+    except InspectionError:
+        return "Invalid repository. No browser requested."
+    try:
+        opened=webbrowser.open(url,new=2)
+    except (OSError,webbrowser.Error):
+        opened=False
+    return ("Browser requested · review the project's own GitHub page."
+            if opened else "Could not open browser. Search for the displayed owner/repository manually.")
