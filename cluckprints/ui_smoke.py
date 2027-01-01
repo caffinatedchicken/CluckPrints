@@ -11,7 +11,7 @@ import tkinter as tk
 from unittest.mock import patch
 
 from .gui import App
-from . import fetch_gui, transfer_gui, watch_gui, reputation
+from . import fetch_gui, transfer_gui, watch_gui, reputation, discovery_gui
 from .tray_notice import TrayNotice
 
 
@@ -136,7 +136,7 @@ def run():
                 assert app.remember_vault()
                 assert app.vault.listing()[0]==2
                 # The shortcut sends only the computed digest after explicit consent.
-                compact_layout(root,app.entry,app.browse,app.start_button,app.stop_button,
+                compact_layout(root,app.discovery_button,app.entry,app.browse,app.start_button,app.stop_button,
                                app.reference,app.reputation_button,app.reputation_label,app.tree,
                                app.progressbar,app.status_label,app.disclaimer)
                 root.geometry(f"{root.winfo_width()}x{root.winfo_height()+120}")
@@ -288,6 +288,51 @@ def run():
                 assert w.close()
                 closed=time.monotonic()
                 wait(lambda:time.monotonic()-closed>=.15)
+                # Discovery performs one explicitly requested search, no download.
+                class DiscoveryFixture:
+                    calls=[]
+                    def metadata(self,url,cancel):
+                        self.calls.append(url)
+                        assert url.startswith("https://api.github.com/search/repositories?")
+                        return {"total_count":2,"incomplete_results":False,"items":[
+                            {"full_name":"fixture/CluckPrints","private":False,"stargazers_count":20,
+                             "archived":False,"fork":False,"topics":["music-player"],
+                             "created_at":"2020-01-01T00:00:00Z","pushed_at":"2026-12-27T00:00:00Z",
+                             "license":{"spdx_id":"GPL-3.0"},"description":"Synthetic"},
+                            {"full_name":"copy/CluckPrints-official","private":False,"stargazers_count":1,
+                             "archived":False,"fork":True,"license":None}]}
+                dt=DiscoveryFixture()
+                with patch.object(discovery_gui,"GitHubTransport",return_value=dt):
+                    app.discovery_button.invoke()
+                    d=app.discovery_window
+                    d.category.set("Music & audio")
+                    root.update()
+                    assert not dt.calls and d.fetch_button.instate(["disabled"])
+                    d.top_button.invoke()
+                    wait(lambda:d.worker is None)
+                    assert len(dt.calls)==1 and "per_page=10" in dt.calls[0]
+                    assert len(d.rows)==2 and "Similar name" in d.detail.get()
+                    compact_layout(d.win,d.entry,d.category_box,d.sort_box,d.archive_check,d.search_button,
+                        d.top_button,d.tree,d.status_label,d.detail_label,d.watch_button,d.fetch_button,
+                        d.stop_button,d.disclaimer)
+                    d.tree.selection_set("fixture/cluckprints")
+                    root.update()
+                    d.fetch_button.invoke()
+                    assert app.fetch_window.url.get()=="https://github.com/fixture/CluckPrints"
+                    assert app.fetch_window.release is None and app.fetch_window.worker is None
+                    d.tree.selection_set("copy/cluckprints-official")
+                    root.update()
+                    d.fetch_button.invoke()
+                    assert app.fetch_window.url.get()=="https://github.com/fixture/CluckPrints"
+                    assert app.fetch_window.close()
+                    d.tree.selection_set("fixture/cluckprints")
+                    root.update()
+                    d.watch_button.invoke()
+                    new_watch=app.watch_window
+                    assert new_watch.url.get()=="https://github.com/fixture/CluckPrints"
+                    assert new_watch.store is None and not new_watch.schedule.enabled
+                    assert new_watch.close() and d.close()
+                    assert len(dt.calls)==1
                 # Exercise a larger font/DPI scale and wrapped status/path
                 # text, independently of the test runner display defaults.
                 previous_scale=float(root.tk.call("tk","scaling"))
@@ -312,11 +357,18 @@ def run():
                     large_main.file_info.set("long file name "*12)
                     large_main.archive_status.set("synthetic ZIP warning "*12)
                     large_main.status.set("synthetic status details "*10)
-                    compact_layout(large_main.root,large_main.entry,large_main.browse,
+                    compact_layout(large_main.root,large_main.discovery_button,large_main.entry,large_main.browse,
                         large_main.start_button,large_main.stop_button,large_main.file_info_label,
                         large_main.reference,large_main.reputation_button,large_main.reputation_label,
                         large_main.archive_label,large_main.tree,large_main.progressbar,
                         large_main.status_label,large_main.disclaimer)
+                    large_main.open_discovery()
+                    large_d=large_main.discovery_window
+                    large_d.detail.set("Synthetic repository detail " * 16)
+                    compact_layout(large_d.win,large_d.entry,large_d.search_button,large_d.top_button,
+                        large_d.category_box,large_d.sort_box,large_d.archive_check,large_d.tree,
+                        large_d.status_label,large_d.detail_label,large_d.watch_button,large_d.fetch_button,
+                        large_d.stop_button,large_d.disclaimer)
                     large_main.close()
                 finally:
                     root.tk.call("tk","scaling",previous_scale)

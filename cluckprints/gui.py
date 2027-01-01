@@ -52,6 +52,7 @@ class App:
         self.status = tk.StringVar(value="Ready")
         self.progress = tk.DoubleVar()
         self.result = None
+        self.discovery_window = None
         self.fetch_window = None
         self.transfer_window = None
         self.watch_window = None
@@ -99,7 +100,9 @@ class App:
         ttk.Button(header,text="Fetch & Verify…",command=self.open_fetch).pack(side="right",padx=(12,0))
         ttk.Button(header,text="Watch…",command=self.open_watch).pack(side="right",padx=(6,0))
         ttk.Button(header,text="Copy & Verify…",command=self.open_transfer).pack(side="right",padx=(6,0))
-        ttk.Button(header,text="Vault…",command=self.open_vault).pack(side="right",padx=(12,0))
+        ttk.Button(header,text="Vault…",command=self.open_vault).pack(side="right",padx=(6,0))
+        self.discovery_button=ttk.Button(header,text="Discover…",command=self.open_discovery)
+        self.discovery_button.pack(side="right",padx=(12,0))
 
         self.input_panel = ttk.Frame(outer, style="Panel.TFrame", padding=14)
         self.input_panel.grid(row=1,column=0,sticky="ew",pady=(0,12))
@@ -387,6 +390,30 @@ class App:
         else:
             self.watch_window=WatchWindow(self)
 
+    def open_discovery(self):
+        from .discovery_gui import DiscoveryWindow
+        if self.discovery_window is not None and self.discovery_window.win.winfo_exists():
+            self.discovery_window.win.lift()
+        else:
+            self.discovery_window=DiscoveryWindow(self)
+
+    def prepare_discovery(self,url,watch):
+        # Prefill only. Preserve an existing in-flight or prepared workflow.
+        if watch:
+            self.open_watch()
+            w=self.watch_window
+            if w.worker is not None or w.url.get().strip() not in ("",url):
+                return "Finish the existing Watch action before preparing another."
+            w.url.set(url)
+            return "Watch URL filled · choose a Watchlist and click Subscribe yourself."
+        self.open_fetch()
+        f=self.fetch_window
+        if f.worker is not None or f.pinned is not None or f.url.get().strip() not in ("",url):
+            return "Finish or close the existing Fetch workflow first."
+        if f.url.get()!=url:
+            f.url.set(url)
+        return "Fetch URL filled · click Find release to inspect available files."
+
     def open_watched_fetch(self,store,entry,release,watch_window):
         from .fetch_gui import FetchWindow
         if self.fetch_window is not None and self.fetch_window.win.winfo_exists():
@@ -420,6 +447,9 @@ class App:
             self.transfer_window=TransferWindow(self.root,human_size,lambda:self.vault)
 
     def close(self):
+        if self.discovery_window is not None and self.discovery_window.win.winfo_exists():
+            if not self.discovery_window.close():
+                return
         if self.recheck_window is not None and self.recheck_window.win.winfo_exists():
             if not self.recheck_window.close():
                 return

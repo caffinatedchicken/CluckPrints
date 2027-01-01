@@ -4,7 +4,7 @@
 A Windows-first GPL-3.0-or-later desktop utility from BAWK Collective.
 CluckPrints complements your antivirus; it does not replace it.
 
-## Preview: 0.1.0-alpha.10
+## Preview: 0.1.0-alpha.11
 
 - Compute SHA-256 and SHA-512 of one explicitly selected regular file, using bounded streaming reads.
 - Paste a reference checksum of exactly 64 or 128 hex digits to compare bytes. Uppercase and surrounding whitespace are accepted. Compare against a separately authenticated reference from the publisher, not a random checksum on the internet.
@@ -51,6 +51,26 @@ checksums; do not bypass operating-system or antivirus warnings solely because o
 Select **Copy & Verify…** to transfer one existing file from your PC, an OS-mounted NAS, or an exact HTTPS/WebDAV file URL. Optionally paste a trusted SHA-256 or SHA-512. Without a trusted hash, a remote file is fetched twice and the two responses must match; local files are fingerprinted, staged and re-read. Staging and final destination are checked and no existing destination is overwritten. A fresh `filename.verified` folder contains the file and a local integrity report.
 
 Direct HTTPS uses normal TLS certificate validation, same-origin redirects only and optional per-job Basic username/password. No credential persistence, no HTTP fallback, no automatic proxy use and no app-enforced VPN lock. WebDAV is exact file GET only (no directory listing/upload). The user must supply the file URL, not a landing page. Query strings are never retained in reports or Vault. Each completed transfer may be explicitly recorded in the existing Vault. See [Copy & Verify](docs/TRANSFER.md).
+
+## Cluck Discovery (Alpha.11)
+
+Open **Discover…**, type public search keywords or choose a topic category, then
+click **Search** (up to 25 matches) or **Top 10 by stars**. Categories are GitHub
+repository topics, not verified software classifications. Sort by popularity,
+recent updates, or **Hidden eggs** (fewer than 500 stars, pushed within a year).
+Archived projects are excluded unless selected. See the full owner/repository,
+stars, last push, creation date, fork/archive state and reported license; unknown
+licenses are not assumed open source. Similar names in the same results are a
+review hint, not an accusation. GitHub estimates and incomplete results are
+shown as such. Stars are not reviews, a safety verdict, or proof of authenticity.
+
+Each explicit search uses one bounded metadata GET to GitHub; no login, tokens,
+query persistence, automatic searching or downloading. **Prepare Fetch…** and
+**Prepare subscription…** fill the selected repository URL into the existing
+windows. You still choose Find release or Subscribe there; no changes to history
+or automatic subscriptions. Existing in-flight/prepared workflows are not replaced.
+No code inspection, OS compatibility or release/asset availability claim is made
+from search metadata alone. [Discovery details](docs/DISCOVERY.md).
 
 ## CluckWatch — repository subscriptions (Alpha.5)
 
