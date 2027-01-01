@@ -15,13 +15,15 @@ from .fetch import (GitHubTransport, find_release, parse_repo, transfer_release,
 
 
 class FetchWindow:
-    def __init__(self,parent,human_size,get_vault=lambda:None,pinned=None,on_complete=None,watch_path=None):
+    def __init__(self,parent,human_size,get_vault=lambda:None,pinned=None,on_complete=None,watch_path=None,open_recheck=None,watch=None):
         self.parent=parent
         self.human_size=human_size
         self.get_vault=get_vault
         self.pinned=pinned
         self.on_complete=on_complete
         self.watch_path=watch_path
+        self.open_recheck=open_recheck
+        self.watch=watch
         self.use_vault=tk.BooleanVar(master=parent,value=False)
         self.win=tk.Toplevel(parent)
         self.win.title("CluckPrints — Fetch & Verify")
@@ -98,6 +100,8 @@ class FetchWindow:
         self.go.grid(row=1,column=2,padx=(8,0),pady=(5,0))
         self.vault_check=ttk.Checkbutton(out,text="Compare and remember in selected Vault (local history)",variable=self.use_vault)
         self.vault_check.grid(row=2,column=0,columnspan=3,sticky="w",pady=(8,0))
+        self.recheck_button=ttk.Button(out,text="Verify existing files…",command=self.recheck)
+        self.recheck_button.grid(row=3,column=0,columnspan=3,sticky="w",pady=(6,0))
         self.destination.trace_add("write",lambda *_:self.refresh_buttons())
         self.url.trace_add("write",self.input_changed)
         foot=ttk.Frame(box)
@@ -157,13 +161,23 @@ class FetchWindow:
             if len(ids)>MAX_SELECTED:
                 self.status.set("Selected first 25 payloads. You may adjust the selection.")
 
+    def recheck(self):
+        if self.worker is not None or self.open_recheck is None:
+            return
+        dest=self.destination.get().strip()
+        release=self.release
+        folder=Path(dest)/release.repo.name/release.tag if dest and release else ""
+        expected=((release.repo.owner+"/"+release.repo.name).lower(),release.tag) if release else None
+        if not self.open_recheck(folder,expected,self.watch):
+            self.status.set("A saved-file recheck is already running.")
+
     def choose(self):
         path=filedialog.askdirectory(parent=self.win,title="Choose the destination root",mustexist=True)
         if path:
             self.destination.set(path)
 
     def set_busy(self,yes):
-        for c in (self.entry,self.find,self.dest,self.browse,self.vault_check):
+        for c in (self.entry,self.find,self.dest,self.browse,self.vault_check,self.recheck_button):
             c.configure(state="disabled" if yes or (self.pinned is not None and c in (self.entry,self.find)) else "normal")
         self.stop.configure(state="normal" if yes else "disabled")
         if yes:

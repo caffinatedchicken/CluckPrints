@@ -4,7 +4,7 @@
 A Windows-first GPL-3.0-or-later desktop utility from BAWK Collective.
 CluckPrints complements your antivirus; it does not replace it.
 
-## Preview: 0.1.0-alpha.6
+## Preview: 0.1.0-alpha.7
 
 - Compute SHA-256 and SHA-512 of one explicitly selected regular file, using bounded streaming reads.
 - Paste a reference checksum of exactly 64 or 128 hex digits to compare bytes. Uppercase and surrounding whitespace are accepted. Compare against a separately authenticated reference from the publisher, not a random checksum on the internet.
@@ -61,6 +61,14 @@ updates the last-fetched version. A fresh version folder is always used. No
 automatic install, overwrite or release activation. For optional byte history
 select an existing Vault in Fetch; the Watchlist by itself tracks metadata.
 See [CluckWatch](docs/WATCH.md).
+
+## Verify existing files (Alpha.7)
+
+Use **Verify existing files…** in Fetch, or **Verify saved…** in CluckWatch.
+Recheck completed GitHub Fetch folders entirely offline. Size and both hashes
+must match the original local report; any connected Vault baseline and, from
+Watch, the recorded release metadata provide additional historical evidence.
+No downloads, baseline updates or overwrites. See [saved-file recheck](docs/RECHECK.md).
 
 ## The Vault (optional)
 Open **Vault…** and explicitly create or open a local SQLite database. Inspect compares a completed local fingerprint with the selected Vault; click **Remember inspected file** in the Vault window to save its first observation. Local identity is the absolute file path. Disconnect leaves the database unchanged.

@@ -7,7 +7,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from .core import Cancelled, InspectionError, safe_display, check_cancel
-from .fetch import GitHubTransport
+from .fetch import GitHubTransport, safe_component
 from .layout import keep_dialog_minimum
 from .watch import Watchlist, Check, check
 
@@ -84,6 +84,8 @@ class WatchWindow:
         self.stop_button.pack(side="left")
         self.fetch_button=ttk.Button(controls,text="Fetch & verify…",style="Accent.TButton",command=self.open_fetch)
         self.fetch_button.pack(side="right")
+        self.recheck_button=ttk.Button(controls,text="Verify saved…",command=self.open_recheck)
+        self.recheck_button.pack(side="right",padx=(8,8))
         self.detail_label=ttk.Label(box,textvariable=self.detail,wraplength=650)
         self.detail_label.grid(row=5,column=0,sticky="ew")
         self.disclaimer=ttk.Label(box,text="Release metadata is not a verified download. No automatic installation. Public API limits apply.",foreground="#a9a7ae",wraplength=650)
@@ -183,6 +185,7 @@ class WatchWindow:
         self.check_all.configure(state="normal" if ready and self.entries else "disabled")
         self.fetch_button.configure(state="normal" if ready and r and r.allowed and r.release else "disabled")
         self.stop_button.configure(state="normal" if self.worker else "disabled")
+        self.recheck_button.configure(state="normal" if ready and e and e.fetched and e.destination else "disabled")
 
     def start(self,all_entries):
         if self.worker is not None or not self.store:
@@ -244,6 +247,17 @@ class WatchWindow:
                     self.win.destroy()
                     return
         self.timer=self.win.after(70,self.poll)
+
+    def open_recheck(self):
+        e=self.selected()
+        if self.worker or not e or not e.fetched or not e.destination:
+            return
+        try:
+            folder=Path(e.destination)/safe_component(e.repo.name,100)/safe_component(e.fetched,128)
+            if not self.app.open_recheck(folder,(e.key,e.fetched),self.store):
+                self.status.set("A saved-file recheck is already running.")
+        except InspectionError as err:
+            self.status.set(str(err))
 
     def open_fetch(self):
         e=self.selected()

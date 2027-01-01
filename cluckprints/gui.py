@@ -53,6 +53,7 @@ class App:
         self.fetch_window = None
         self.transfer_window = None
         self.watch_window = None
+        self.recheck_window = None
         self.vault_window = None
         self.vault = None
         self.vault_status = tk.StringVar(value="Vault off · no history retained")
@@ -347,7 +348,7 @@ class App:
             self.fetch_window.win.lift()
             self.fetch_window.win.focus_set()
         else:
-            self.fetch_window=FetchWindow(self.root,human_size,lambda:self.vault)
+            self.fetch_window=FetchWindow(self.root,human_size,lambda:self.vault,open_recheck=self.open_recheck)
 
     def open_watch(self):
         from .watch_gui import WatchWindow
@@ -364,9 +365,20 @@ class App:
             store.mark_fetched(verified_release,result.folder.parent.parent)
             watch_window.fetched(store,verified_release)
         self.fetch_window=FetchWindow(self.root,human_size,lambda:self.vault,
-                                      pinned=release,on_complete=completed,watch_path=store.path)
+                                      pinned=release,on_complete=completed,watch_path=store.path,
+                                      open_recheck=self.open_recheck,watch=store)
         if entry.destination:
             self.fetch_window.destination.set(entry.destination)
+        return True
+
+    def open_recheck(self,folder="",expected=None,watch=None):
+        from .recheck_gui import RecheckWindow
+        if self.recheck_window is not None and self.recheck_window.win.winfo_exists():
+            if self.recheck_window.worker is not None:
+                self.recheck_window.win.lift()
+                return False
+            self.recheck_window.close()
+        self.recheck_window=RecheckWindow(self.root,lambda:self.vault,folder,expected,watch)
         return True
 
     def open_transfer(self):
@@ -378,6 +390,9 @@ class App:
             self.transfer_window=TransferWindow(self.root,human_size,lambda:self.vault)
 
     def close(self):
+        if self.recheck_window is not None and self.recheck_window.win.winfo_exists():
+            if not self.recheck_window.close():
+                return
         if self.watch_window is not None and self.watch_window.win.winfo_exists():
             if not self.watch_window.close():
                 return

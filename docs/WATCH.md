@@ -39,6 +39,10 @@ No login, tokens, scheduling, startup scan, notification daemon or telemetry.
    a legitimate re-upload, review the differences independently; no automatic
    approval or baseline replacement is supported in Alpha.5.
 
+**Alpha.7:** After a successful Fetch, **Verify saved…** checks the last
+version folder offline against its saved report and existing Watch metadata;
+any connected Vault is consulted read-only. See [recheck](RECHECK.md).
+
 A Watchlist observation is not an authenticated publisher fingerprint or an
 antivirus result. An attacker controlling the initial release can publish both
 malicious bytes and matching checksums. Compare with separately trusted

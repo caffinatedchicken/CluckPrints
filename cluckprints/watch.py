@@ -209,6 +209,15 @@ class Watchlist:
         detail+="Metadata observed; bytes not yet verified by this check."
         return Check(latest,state,detail,True)
 
+    def recorded_snapshot(self,repo,tag):
+        """Read an existing first-seen snapshot; never create or replace it."""
+        with self.connect() as db:
+            row=db.execute("SELECT body FROM observations WHERE repo_key=? AND tag=?",
+                           (key(repo),tag)).fetchone()
+        if row is None:
+            raise WatchError("No recorded Watch metadata for this version.")
+        return row[0]
+
     def mark_fetched(self,release,destination):
         """Only called after the existing verified transfer has completed."""
         k=key(release.repo)
