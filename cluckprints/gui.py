@@ -82,6 +82,23 @@ class App:
         style.configure("TEntry", fieldbackground=FIELD, foreground=INK, insertcolor=INK, borderwidth=0, padding=7)
         style.map("TEntry", fieldbackground=[("readonly", FIELD), ("disabled", PANEL)],
                   foreground=[("disabled", MUTED), ("readonly", INK)])
+        # clam uses a light readonly combobox field by default; set every
+        # state and the separate (classic Tk) popup list explicitly.
+        style.configure("TCombobox",fieldbackground=FIELD,background=FIELD,foreground=INK,
+                        arrowcolor=GOLD,bordercolor="#50525c",lightcolor=FIELD,darkcolor=FIELD,
+                        selectbackground="#5f4755",selectforeground=INK,padding=(7,5))
+        style.map("TCombobox",
+                  fieldbackground=[("disabled",PANEL),("readonly",FIELD)],
+                  foreground=[("disabled",MUTED),("readonly",INK)],
+                  background=[("disabled",PANEL),("pressed","#3c3e48"),("active","#3c3e48")],
+                  arrowcolor=[("disabled",MUTED),("readonly",GOLD)],
+                  bordercolor=[("focus",GOLD),("!focus","#50525c")],
+                  selectbackground=[("readonly","#5f4755")],
+                  selectforeground=[("readonly",INK)])
+        for option,value in (("background",FIELD),("foreground",INK),
+                             ("selectBackground","#5f4755"),("selectForeground",INK),
+                             ("font",("Segoe UI",10)),("selectBorderWidth",0)):
+            root.option_add("*ComboboxPopdown*Listbox."+option,value,80)
         style.configure("TProgressbar", troughcolor=FIELD, background=GOLD, borderwidth=0)
         style.configure("Treeview", background=FIELD, fieldbackground=FIELD, foreground=INK, rowheight=25)
         style.configure("Treeview.Heading", background=PANEL, foreground=GOLD, font=("Segoe UI", 10, "bold"))

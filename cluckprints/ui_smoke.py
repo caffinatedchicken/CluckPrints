@@ -8,9 +8,10 @@ from pathlib import Path
 import tempfile
 import time
 import tkinter as tk
+from tkinter import ttk
 from unittest.mock import patch
 
-from .gui import App
+from .gui import App, FIELD, INK, PANEL, MUTED, GOLD
 from . import fetch_gui, transfer_gui, watch_gui, reputation, discovery_gui
 from .tray_notice import TrayNotice
 
@@ -33,6 +34,27 @@ def compact_layout(window, *widgets):
     window.geometry(f"{width}x{height}")
     window.update()
     assert_visible(window, *widgets)
+
+def assert_dropdown_theme(widget):
+    """Check actual ttk style state and the separate Tk listbox used by Tk 8.6."""
+    style=ttk.Style(widget)
+    rgb=widget.winfo_rgb
+    for state,field,ink in ((("readonly",),FIELD,INK),
+                            (("readonly","focus"),FIELD,INK),
+                            (("readonly","disabled"),PANEL,MUTED)):
+        assert rgb(style.lookup("TCombobox","fieldbackground",state))==rgb(field)
+        assert rgb(style.lookup("TCombobox","foreground",state))==rgb(ink)
+    assert rgb(style.lookup("TCombobox","arrowcolor",("readonly",)))==rgb(GOLD)
+    # Configure the real popdown rather than inspecting only the combobox.
+    pop=str(widget.tk.call("ttk::combobox::PopdownWindow",str(widget)))
+    widget.tk.call("ttk::combobox::ConfigureListbox",str(widget))
+    lb=pop+".f.l"
+    for option,value in (("-background",FIELD),("-foreground",INK),
+                         ("-selectbackground","#5f4755"),("-selectforeground",INK)):
+        actual=widget.tk.call(lb,"cget",option)
+        assert rgb(actual)==rgb(value), (option,actual,value)
+    assert int(widget.tk.call(lb,"size"))==len(widget.cget("values"))
+
 
 PAYLOAD=b"CluckPrints synthetic fixture; not executable"
 NAME="fixture.bin"
@@ -166,6 +188,7 @@ def run():
                 # fixture and a fake HTTPS GET; never contact a live server.
                 app.open_transfer()
                 c=app.transfer_window
+                assert_dropdown_theme(c.modebox)
                 local=Path(directory)/"copy.bin"
                 local.write_bytes(PAYLOAD)
                 c.source.set(str(local))
@@ -200,6 +223,7 @@ def run():
                 # metadata and records only a completed verified destination.
                 app.open_watch()
                 w=app.watch_window
+                assert_dropdown_theme(w.interval_box)
                 w.select_store(str(Path(directory)/"watch.sqlite3"),True)
                 w.url.set("https://github.com/fixture/CluckPrints")
                 w.add()
@@ -305,6 +329,8 @@ def run():
                 with patch.object(discovery_gui,"GitHubTransport",return_value=dt):
                     app.discovery_button.invoke()
                     d=app.discovery_window
+                    assert_dropdown_theme(d.category_box)
+                    assert_dropdown_theme(d.sort_box)
                     d.category.set("Music & audio")
                     root.update()
                     assert not dt.calls and d.fetch_button.instate(["disabled"])
