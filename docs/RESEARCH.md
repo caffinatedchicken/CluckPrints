@@ -17,3 +17,12 @@ Preview distinction: the toolchain uses downloads on CI to prepare a build;
 the installed application starts offline; the user-started Fetch and Copy & Verify routes are described in FETCH.md and TRANSFER.md. No further runtime dependencies were added in Alpha.4. A release must have a
 complete corresponding-source and runtime notice audit. The CI package includes
 the interpreter license/available Tcl/Tk notices, project source and instructions.
+
+## Alpha.9: manual external report shortcut
+
+No new dependency: Python standard-library `webbrowser` passes a fixed HTTPS
+URL with the computed SHA-256 to the OS/browser after per-click confirmation.
+No API requests, scraping, result persistence or file upload. Official report
+URL format: https://docs.virustotal.com/docs/most-recent-report ; query privacy
+and usage limitations: https://docs.virustotal.com/docs/searching . The browser
+may use its own network settings and history. No antivirus verdict is inferred.

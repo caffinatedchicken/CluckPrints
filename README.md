@@ -4,7 +4,7 @@
 A Windows-first GPL-3.0-or-later desktop utility from BAWK Collective.
 CluckPrints complements your antivirus; it does not replace it.
 
-## Preview: 0.1.0-alpha.8
+## Preview: 0.1.0-alpha.9
 
 - Compute SHA-256 and SHA-512 of one explicitly selected regular file, using bounded streaming reads.
 - Paste a reference checksum of exactly 64 or 128 hex digits to compare bytes. Uppercase and surrounding whitespace are accepted. Compare against a separately authenticated reference from the publisher, not a random checksum on the internet.
@@ -25,6 +25,16 @@ python launcher.py --self-test
 Open **Browse…** or enter a path, then **Inspect file**. Paste the trusted reference
 in the checksum field; the comparison updates immediately. You can copy either
 digest. ZIP contents are listed separately, with flagged entries first.
+
+**Check on VirusTotal… (Alpha.9)** is an optional browser shortcut after a
+completed local inspection. Confirm the warning to open the existing detection
+report for the computed SHA-256, not a pasted checksum. The destination is
+`https://www.virustotal.com/gui/file/<sha256>/detection`. CluckPrints sends no
+file contents or paths, makes no API calls, stores no result and never uploads
+files. The browser sends the hash to VirusTotal, whose service may retain or
+share queried indicators; do not use confidential files. An unknown report or
+zero detections is not a safety guarantee. Inspect, integrity and Vault results
+remain independent of this external lookup.
 
 For a public GitHub repo, click **Fetch & Verify…**, paste its repository link (latest stable release) or exact `/releases/tag/version` link, and click **Find release**. Select the payloads and choose a destination root. The program downloads reference files first, refuses missing/conflicting checksums, and creates a new `repo/version` folder only after all selected payloads verify. Each destination copy is read back and checked again. A local `CluckPrints-report.json` records integrity evidence. See [Fetch workflow and limits](docs/FETCH.md).
 
@@ -96,18 +106,17 @@ For Fetch, check **Compare and remember in selected Vault** before the transfer.
 - ZIP preview supports regular single-disk ZIP (not ZIP64, split, or self-extracting archives). It rejects malformed directory records, over 8 MiB of directory metadata, or over 10,000 members. Hashing still works if preview is unavailable. The UI displays up to 500 members with observations first, and shows the full count.
 - File metadata is checked before and after the read to catch ordinary concurrent changes. On Windows, fresh read-only handles provide consistent path and file-handle identity and timestamps; path-level creation time is not compared with handle-level change time. This is not a filesystem snapshot or a security boundary against a hostile process; do not verify a file while another program is rewriting it.
 - Only files the user selects are opened. If you explicitly select a network-mounted or cloud-placeholder file, Windows/the filesystem may access the backing provider. Inspect itself makes no network requests. Fetch and direct HTTPS Copy & Verify connect only after user initiation. There is no automatic cloud scan.
-- OS file dialogs and clipboard follow platform policy; no clipboard copy is automatic. No general batch inspection, shell integration, signature verification or VirusTotal lookup yet.
+- OS file dialogs and clipboard follow platform policy; no clipboard copy is automatic. No general batch inspection, shell integration or signature verification yet. Reputation reports are only viewed manually in the browser.
 
 ## Next milestones (not implemented)
 
 - SFTP, WebDAV browsing, additional source protocols, proxy profiles and independent network lock.
-- Optional Watch interval and Windows notifications; portable update rollback and further detailed indicators.
+- Portable update rollback and further detailed indicators.
 
 1. Windows Authenticode verification with a clear distinction between embedded signature, signer trust, revocation checking and offline status.
 2. Compare a file against a SHA-256 manifest and read-only batch verification; keep manifests portable and validate paths.
 3. Private Vault, baseline review/history management, and read-only folder change snapshots.
-4. An explicitly opted-in **hash-only** reputation lookup, with destination and privacy implications shown before networking. No file upload. This is not a malware verdict.
-5. CluckingFiles integration via an explicit local action. Never require either program to run.
+4. CluckingFiles integration via an explicit local action. Never require either program to run.
 
 ## Build the Windows preview
 

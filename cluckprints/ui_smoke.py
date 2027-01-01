@@ -11,7 +11,7 @@ import tkinter as tk
 from unittest.mock import patch
 
 from .gui import App
-from . import fetch_gui, transfer_gui, watch_gui
+from . import fetch_gui, transfer_gui, watch_gui, reputation
 from .tray_notice import TrayNotice
 
 
@@ -71,6 +71,7 @@ def run():
     app=App(root)
     transport=FixtureTransport()
     try:
+        assert app.reputation_button.instate(["disabled"])
         def wait(predicate):
             deadline=time.monotonic()+12
             while time.monotonic()<deadline:
@@ -134,6 +135,23 @@ def run():
                 wait(lambda:app.worker is None)
                 assert app.remember_vault()
                 assert app.vault.listing()[0]==2
+                # The shortcut sends only the computed digest after explicit consent.
+                compact_layout(root,app.reputation_button,app.reputation_label)
+                with patch.object(reputation.webbrowser,"open",return_value=True) as browser:
+                    app.expected.set("f"*64)
+                    with patch.object(fetch_gui.messagebox,"askyesno",return_value=False):
+                        app.reputation_button.invoke()
+                    browser.assert_not_called()
+                    with patch.object(fetch_gui.messagebox,"askyesno",return_value=True):
+                        app.reputation_button.invoke()
+                    browser.assert_called_once_with(reputation.report_url(CHECKSUM),new=2)
+                    assert app.result.sha256==CHECKSUM and "not checked locally" in app.reputation_label.cget("text")
+                    app.path.set("")
+                    assert app.reputation_button.instate(["disabled"])
+                    app.reputation_button.invoke()
+                    assert browser.call_count==1
+                    app.path.set(str(path))
+                    app.expected.set("")
                 path.write_bytes(b"changed")
                 app.start()
                 wait(lambda:app.worker is None)

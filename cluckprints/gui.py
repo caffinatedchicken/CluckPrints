@@ -5,11 +5,12 @@ import queue
 import threading
 import time
 import tkinter as tk
-from tkinter import filedialog, ttk
+from tkinter import filedialog, messagebox, ttk
 
 from . import __version__
 from .core import Cancelled, InspectionError, compare_hash, fingerprint, safe_display
 from .vault import VaultError, local_record
+from .reputation import open_report
 
 BG = "#15151a"
 PANEL = "#202129"
@@ -132,6 +133,11 @@ class App:
         self.vault_label = tk.Label(hashes,textvariable=self.vault_status,bg=PANEL,fg=MUTED,anchor="w")
         self.vault_label.grid(row=3,column=0,columnspan=3,sticky="ew",pady=(4,0))
 
+        self.reputation_label = ttk.Label(hashes,text="Reputation · not checked locally",style="Muted.TLabel")
+        self.reputation_label.grid(row=4,column=0,columnspan=2,sticky="w",pady=(4,0))
+        self.reputation_button = ttk.Button(hashes,text="Check on VirusTotal…",command=self.reputation,state="disabled")
+        self.reputation_button.grid(row=4,column=2,sticky="e",pady=(4,0))
+
         archive = ttk.Frame(outer,style="Panel.TFrame",padding=14)
         archive.pack(fill="both",expand=True)
         ttk.Label(archive,text="ZIP contents · metadata only",style="Panel.TLabel",font=("Segoe UI",12,"bold")).pack(anchor="w")
@@ -175,6 +181,7 @@ class App:
         self.sha512.set("")
         for button in self.copy_buttons:
             button.configure(state="disabled")
+        self.reputation_button.configure(state="disabled")
         self.tree.delete(*self.tree.get_children())
         self.archive_status.set("ZIP directory preview will appear here.")
         self.progress.set(0)
@@ -270,6 +277,7 @@ class App:
         self.sha512.set(r.sha512)
         for button in self.copy_buttons:
             button.configure(state="normal")
+        self.reputation_button.configure(state="normal")
         self.file_info.set(safe_display(Path(self.path.get()).name,120)+"  ·  "+human_size(r.size))
         self.refresh_comparison()
         self.progress.set(100)
@@ -294,6 +302,13 @@ class App:
                 self.status.set("Checksum copied.")
             except tk.TclError:
                 self.status.set("Could not access the clipboard.")
+
+    def reputation(self):
+        if self.worker is not None or self.result is None:
+            return
+        # Use the computed digest only (never reference field, path or filename).
+        self.status.set(open_report(self.result.sha256, lambda prompt:
+            messagebox.askyesno("External reputation lookup",prompt,parent=self.root,default="no")))
 
     def refresh_vault(self):
         color=MUTED
