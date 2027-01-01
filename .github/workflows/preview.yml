@@ -1,0 +1,76 @@
+name: CluckPrints Windows preview
+run-name: CluckPrints Windows candidate (${{ github.event.pull_request.head.sha || github.sha }})
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.11'
+          architecture: x64
+      - name: Check pinned runtime
+        run: python -m cluckprints.build_runtime
+      - name: Core tests
+        run: |
+          python -m unittest discover -s tests -v
+          if ($LASTEXITCODE -ne 0) { throw "Core tests failed" }
+          python launcher.py --self-test
+          if ($LASTEXITCODE -ne 0) { throw "Source core self-test failed" }
+          python launcher.py --ui-self-test
+          if ($LASTEXITCODE -ne 0) { throw "Source GUI self-test failed" }
+      - name: Build unsigned portable preview
+        run: |
+          python -m pip install -r requirements-build.txt
+          python -m PyInstaller --noconfirm --clean --onedir --windowed --noupx --name CluckPrints launcher.py
+      - name: Prepare Windows system-runtime bundle
+        run: python tools/package_preview.py --prepare-runtime
+      - name: Packaged core and actual window smoke
+        shell: pwsh
+        run: |
+          # Do not resolve VC DLLs from the build interpreter on PATH.
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $exe = (Resolve-Path dist/CluckPrints/CluckPrints.exe).Path
+          $check = Start-Process $exe -ArgumentList '--self-test' -PassThru
+          if (-not $check.WaitForExit(30000)) { $check.Kill(); throw 'Packaged self-test timed out' }
+          if ($check.ExitCode -ne 0) { throw 'Packaged self-test failed' }
+          $uiLog = Join-Path (Get-Location) 'ui-smoke-diagnostic.txt'
+          $uiCheck = Start-Process $exe -ArgumentList @('--ui-self-test',"`"$uiLog`"") -PassThru
+          if (-not $uiCheck.WaitForExit(45000)) { $uiCheck.Kill(); throw 'Packaged GUI test timed out' }
+          if ($uiCheck.ExitCode -ne 0) {
+            if (Test-Path $uiLog) { Get-Content $uiLog }
+            throw 'Packaged GUI test failed'
+          }
+          $app = Start-Process $exe -PassThru
+          try {
+            $deadline = (Get-Date).AddSeconds(30)
+            do {
+              Start-Sleep -Milliseconds 250
+              $app.Refresh()
+              if ($app.HasExited) { throw "GUI exited early: $($app.ExitCode)" }
+            } until ($app.MainWindowHandle -ne 0 -or (Get-Date) -ge $deadline)
+            if ($app.MainWindowHandle -eq 0) { throw 'No CluckPrints window' }
+            if ($app.MainWindowTitle -notlike 'CluckPrints*') { throw 'Unexpected window title' }
+            if (-not $app.CloseMainWindow()) { throw 'Could not close the window' }
+            if (-not $app.WaitForExit(10000)) { throw 'GUI did not close' }
+            if ($app.ExitCode -ne 0) { throw 'GUI returned a failure' }
+          } finally {
+            if (-not $app.HasExited) { $app.Kill() }
+          }
+      - name: Package source and preview; checksum
+        env:
+          CLUCKPRINTS_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python tools/package_preview.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cluckprints-windows-preview
+          path: candidate/*
+          if-no-files-found: error
